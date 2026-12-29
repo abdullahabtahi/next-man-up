@@ -94,10 +94,11 @@ function start({ replays, tonight, season }) {
   }
   function verdict() {
     const k = known(night); const up = k.filter(rose).sort((a, b) => extra(b) - extra(a));
-    if (!up.length) return `None of our names played ${RISE} or more extra minutes.`;
-    if (rose(k[0])) return `Our biggest name came through: ${shown(k[0])}, ${extra(k[0])} extra minutes.`;
+    const off = night.off ? ` The biggest jump was not on our list: ${night.off.n}, ${night.off.x} extra.` : '';
+    if (!up.length) return `None of our names played ${RISE} or more extra minutes.${off}`;
+    if (rose(k[0])) return `Our biggest name came through: ${shown(k[0])}, ${extra(k[0])} extra minutes.${off}`;
     const did = shown(up[0]);
-    return `Our biggest name did not come through. ${did[0].toUpperCase()}${did.slice(1)} did: ${extra(up[0])} extra minutes.`;
+    return `Our biggest name did not come through. ${did[0].toUpperCase()}${did.slice(1)} did: ${extra(up[0])} extra minutes.${off}`;
   }
   // One line, and only for teams whose habit is clear. Everyone else gets nothing.
   function advice() {
@@ -164,20 +165,21 @@ function start({ replays, tonight, season }) {
   addEventListener('keydown', (e) => { if (e.target.matches('select') || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
   $('eg').onclick = () => show(past.find((n) => n.id === first), false); $('worst').onclick = () => show(worst, true); $('am').onclick = () => show(past.find((n) => n.wait != null && n.wait < LATE) ?? past.find((n) => n.wait != null));
   addEventListener('hashchange', () => { open(location.hash.slice(1), next); next = false; });
-  tell(past, tonight, known);
+  tell(tonight);
   $('loading').hidden = true; document.querySelector('header').hidden = false; $('sheet').hidden = false; $('proof').hidden = false; open(location.hash.slice(1));
 }
 // The numbers under "Can you trust the size?", the ball and the live record come from the files the pipeline measured.
 const percent = (x) => `${Math.round(100 * x)}%`;
 let proof = {};
-function tell(past, tonight, known) {
+function tell(tonight) {
   const { evidence, score } = proof; if (tonight) $('sealed').textContent = `Latest sheets: ${day(tonight.day)}, using what was known at midnight ET, sealed ${new Date(tonight.sealed_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).toLowerCase()} ET. Each team shows its regulars who played the last game.${tonight.skipped?.length ? ` No sheet for ${tonight.skipped.map((k) => `${k.what} (${k.why})`).join(', ')}.` : ''} `;
   if (!evidence) { document.querySelectorAll('.measured').forEach((e) => { e.hidden = true; }); return; }
   const rows = [4, 2, 0].map((k) => evidence.all.fifths[k]);
   document.querySelectorAll('.sizes li').forEach((li, i) => { li.style.setProperty('--c', rows[i][0]); li.querySelector('b').textContent = percent(rows[i][1]); });
-  const luck = Math.round(past.reduce((s, n) => s + known(n).filter(rose).length / known(n).length, 0));
   $('tested').textContent = `Tested on ${evidence.all.sheets.toLocaleString('en-US')} real absences, using only what was known at midnight and only earlier seasons. With one regular out the biggest names come through a little less, ${percent(evidence.one_regular_out.fifths[4][1])}; with two or more out, more, ${percent(evidence.two_or_more_out.fifths[4][1])}.`;
-  $('won').textContent = `On the ${past.length} nights here our biggest name came through ${past.filter((n) => rose(known(n)[0])).length} times. A teammate picked at random would manage ${luck}.`;
+  const three = evidence.three_names;
+  $('won').textContent = `At least one of our three biggest names came through ${percent(three.ours)} of the time. Pick three from past games without the star and it is ${percent(three.past_games)}. Pick the three who usually play least, ${percent(three.least_used)}. Pick three at random, ${percent(evidence.all.random_three)}.`;
+  $('missing').textContent = `We list only men with regular recent minutes. In ${percent(1 - three.biggest_riser_was_listed)} of absences, the biggest jump came from someone we did not list.`;
   $('balls').textContent = `When he plays, he leads his team’s offense ${percent(evidence.ball.right_when_he_played)} of the time.`;
   if (!score?.sheets) return;
   $('record').hidden = false;

@@ -34,7 +34,7 @@ h1{font-size:1.5rem;line-height:1.15;font-weight:700;letter-spacing:-.01em}.key{
 .mine .back{color:var(--ground);background:var(--ink);border-radius:4px;padding:0 8px}.done .back{display:none}
 .more{flex-basis:100%;max-width:34em;padding:2px 0 12px;text-wrap:pretty}
 .after{transform-origin:0 60%}.flip{margin-top:auto;min-height:54px;border-radius:8px;background:var(--ink);color:var(--ground);font-weight:700;font-size:1.12rem}
-.proof{padding-top:56px}h2{font-size:1.5rem;line-height:1.15;letter-spacing:-.01em}.proof p{max-width:36em;text-wrap:pretty}.proof h2~h2,.proof div~h2,.proof h2~div{margin-top:52px}
+.proof{padding-top:56px}h2{font-size:1.5rem;line-height:1.15;letter-spacing:-.01em}.proof p{max-width:36em;text-wrap:pretty}.proof p+p:not(.links){margin-top:.9em}.proof h2~h2,.proof div~h2,.proof h2~div{margin-top:52px}
 .pair{display:flex;align-items:baseline;gap:28px;margin:10px 0 14px;font-weight:600}.pair b,.sizes b{font-family:Names,'Arial Narrow',sans-serif;font-weight:900;line-height:.86}.nine{font-size:min(36vw,220px);text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:.09em}.four{font-size:calc(min(36vw,220px)*4/9)}
 .sizes{list-style:none;margin:14px 0}.sizes li{display:flex;align-items:baseline;gap:12px;min-height:26px}.sizes b{font-size:max(19px,calc(var(--c)*var(--k)))}
 .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.links button{min-height:46px;padding:0 18px;border:2px solid var(--ink);border-radius:8px;font-weight:600}.links button:hover{background:var(--ink);color:var(--ground)}

@@ -241,7 +241,7 @@ def waiting_for_box_score(slate: Slate, team: int) -> bool:
 def box_scores(folder: Path, year: int) -> pd.DataFrame:
     """Every complete box score of a season so far, with the team code used on the sheets."""
     if not daily_path(folder, "logs", year, "").exists():
-        return pd.DataFrame(columns=["game", "day", "team_code", "player", "min", "load"])  # not begun yet
+        return pd.DataFrame(columns=["game", "day", "team_code", "player", "name", "min", "load"])  # not yet
     raw = _table(_read(folder, "logs", year, ""))
     contracts.check_columns("daily logs", raw, NEEDED)
     box = pd.DataFrame(
@@ -250,6 +250,7 @@ def box_scores(folder: Path, year: int) -> pd.DataFrame:
             "day": raw.GAME_DATE.astype(str).str[:10],
             "team_code": raw.TEAM_ABBREVIATION,
             "player": raw.PLAYER_ID.astype(int),
+            "name": raw.PLAYER_NAME,
             "min": pd.to_numeric(raw.MIN).fillna(0.0),
             "load": plays(raw.FGA, raw.FTA, raw.TOV, raw.AST),
         }

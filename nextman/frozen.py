@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from nextman import habits, marks, model
+from nextman import compare, habits, marks, model
 from nextman.features import FEATURES, Recent, new_regulars, training_frame
 from nextman.history import Season, load_season, midnight, status_at, team_seasons
 
@@ -59,8 +59,9 @@ def _season(job: tuple[Path, int]) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataF
     return training_frame(season), habits.with_answers(season), ball_calls(season)
 
 
-def _chased(job: tuple[Path, int, pd.DataFrame]) -> pd.DataFrame:
-    return chased(load_season(job[0], job[1]), job[2])
+def _against(job: tuple[Path, int, pd.DataFrame]) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    season = load_season(job[0], job[1])
+    return chased(season, job[2]), compare.rivals(season, job[2]), compare.unlisted(season, job[2])
 
 
 def evidence(tested: pd.DataFrame, balls: pd.DataFrame, crossed: pd.DataFrame, years: list[int]) -> dict:
@@ -109,12 +110,14 @@ def freeze(folder: Path, data: Path = DATA) -> dict:
         parts = list(pool.map(_season, [(folder, year) for year in TRAIN]))
         frames = dict(zip(TRAIN, (p[0] for p in parts), strict=True))
         tested = model.backtest(frames, TEST)
-        crossed = pd.concat(pool.map(_chased, [(folder, y, tested) for y in TEST]), ignore_index=True)
+        against = list(pool.map(_against, [(folder, y, tested) for y in TEST]))
+    crossed, listed = (pd.concat([a[k] for a in against], ignore_index=True) for k in (0, 2))
     training = pd.concat(frames.values(), ignore_index=True)
     keep = [*model.NIGHT, "season", "date", "player", "actual", *FEATURES]
     training[keep].to_parquet(data / "training.parquet", index=False, compression="zstd")
     pd.concat([p[1] for p in parts], ignore_index=True).to_parquet(data / "habits.parquet", index=False)
     found = evidence(tested, pd.concat([p[2] for p in parts], ignore_index=True), crossed, TEST)
+    found["three_names"] = compare.summary(tested.join(pd.concat([a[1] for a in against])), listed)
     (data / "evidence.json").write_text(json.dumps(found, indent=1) + "\n")
     return found
 

@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from nextman.compare import surprise
 from nextman.features import RISE
 from nextman.model import random_three
 
@@ -81,7 +82,19 @@ def scorecard(entries: list[dict], logs: pd.DataFrame) -> dict:
     }
 
 
-def finished(entries: list[dict], card: dict) -> list[dict]:
+def _off_the_list(sheet: dict, logs: pd.DataFrame) -> dict | None:
+    """The biggest jump on his team that night, if it came from a man the sheet never named."""
+    team = logs[logs.team_code == sheet["ab"]]
+    grid = team.pivot_table(index=["day", "game"], columns="player", values="min", aggfunc="sum").fillna(0.0)
+    i = list(grid.index.get_level_values("game")).index(sheet["game"])
+    found = surprise(grid.to_numpy(), i, grid.columns.isin([p["id"] for p in sheet["players"]]))
+    if found is None:
+        return None
+    man = grid.columns[found[0]]
+    return {"n": team["name"][team.player == man].iloc[-1], "x": found[1]}
+
+
+def finished(entries: list[dict], card: dict, logs: pd.DataFrame) -> list[dict]:
     """Graded sheets with their results, newest first, in the shape the site replays."""
     done = []
     for entry in reversed(entries):
@@ -100,6 +113,7 @@ def finished(entries: list[dict], card: dict) -> list[dict]:
                     "wait": None,
                     "players": players,
                     "ballok": bool(grade["ball"]),
+                    "off": _off_the_list(sheet, logs),
                 }
             )
     return done

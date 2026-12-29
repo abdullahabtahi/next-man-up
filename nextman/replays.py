@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from nextman import frozen, habits, marks, model
+from nextman import compare, frozen, habits, marks, model
 from nextman.features import Recent, available, letters, rows
 from nextman.history import Season, TeamSeason, load_season, midnight, positions, status_at, team_seasons
 
@@ -81,8 +81,11 @@ def build(folder: Path, data: Path = frozen.DATA) -> dict:
         listed = players(season, team, i, out, star, models, facts)
         ball = next((p for p in listed if p["ball"]), None)
         column = int(np.flatnonzero(team.players == ball["id"])[0]) if ball else 0
+        shown = np.isin(team.players, [p["id"] for p in listed])
+        off = compare.surprise(team.minutes, i, shown)
         made.append(
             {**night, "wait": wait.get((game, man)), "players": listed,
+             "off": {"n": facts["name"][int(team.players[off[0]])], "x": off[1]} if off else None,
              "ballok": bool(ball and team.load[i, column] == team.load[i].max())}
         )  # fmt: skip
     return {"start": wanted["start"], "how": PICKED, "nights": made}

@@ -105,7 +105,7 @@ def publish(day: str, folder: Path = LEDGER, site: Path = SITE) -> dict:
     write(site / "tonight.json", None if newest is None else {
         **newest["forecast"], "sealed_at": newest["sealed_at"], "hash": newest["hash"]})  # fmt: skip
     write(site / "score.json", {k: v for k, v in card.items() if k != "grades"})
-    write(site / "season.json", score.finished(past, card))
+    write(site / "season.json", score.finished(past, card, logs))
     write(site / "evidence.json", json.loads((frozen.DATA / "evidence.json").read_text()))
     say(f"graded {card['graded']} of {card['sheets']} sheets, {card['waiting']} waiting")
     return card

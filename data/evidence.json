@@ -31,10 +31,10 @@
    ]
   ],
   "worst_gap": 0.029,
-  "top_three": 0.781,
-  "random_three": 0.605,
-  "biggest_name": 0.479,
-  "random_name": 0.276,
+  "top_three": 0.78074,
+  "random_three": 0.60497,
+  "biggest_name": 0.47921,
+  "random_name": 0.27613,
   "range_holds": 0.802,
   "miss": 5.19,
   "miss_usual": 5.82
@@ -71,9 +71,9 @@
     ]
    ],
    "worst_gap": 0.015,
-   "top_three": 0.774,
-   "random_three": 0.612,
-   "biggest_name": 0.432,
+   "top_three": 0.77415,
+   "random_three": 0.61243,
+   "biggest_name": 0.43239,
    "random_name": 0.274,
    "range_holds": 0.779,
    "miss": 5.41,
@@ -110,10 +110,10 @@
     ]
    ],
    "worst_gap": 0.085,
-   "top_three": 0.807,
-   "random_three": 0.618,
-   "biggest_name": 0.537,
-   "random_name": 0.289,
+   "top_three": 0.80742,
+   "random_three": 0.61841,
+   "biggest_name": 0.53708,
+   "random_name": 0.28917,
    "range_holds": 0.799,
    "miss": 5.19,
    "miss_usual": 6.01
@@ -149,10 +149,10 @@
     ]
    ],
    "worst_gap": 0.043,
-   "top_three": 0.758,
-   "random_three": 0.584,
-   "biggest_name": 0.457,
-   "random_name": 0.264,
+   "top_three": 0.75773,
+   "random_three": 0.58401,
+   "biggest_name": 0.45747,
+   "random_name": 0.26393,
    "range_holds": 0.826,
    "miss": 5.0,
    "miss_usual": 5.56
@@ -189,10 +189,10 @@
    ]
   ],
   "worst_gap": 0.061,
-  "top_three": 0.725,
-  "random_three": 0.563,
-  "biggest_name": 0.418,
-  "random_name": 0.247,
+  "top_three": 0.72508,
+  "random_three": 0.56315,
+  "biggest_name": 0.41806,
+  "random_name": 0.24734,
   "range_holds": 0.807,
   "miss": 5.01,
   "miss_usual": 5.33
@@ -228,10 +228,10 @@
    ]
   ],
   "worst_gap": 0.125,
-  "top_three": 0.886,
-  "random_three": 0.684,
-  "biggest_name": 0.595,
-  "random_name": 0.331,
+  "top_three": 0.88608,
+  "random_three": 0.68409,
+  "biggest_name": 0.59494,
+  "random_name": 0.33062,
   "range_holds": 0.792,
   "miss": 5.6,
   "miss_usual": 6.92
@@ -249,5 +249,22 @@
   "he_played": 25.1,
   "we_were_closer": 0.65
  },
- "sheets_with_a_new_absence": 2285
+ "sheets_with_a_new_absence": 2285,
+ "three_names": {
+  "ours": 0.78074,
+  "past_games": 0.6849,
+  "least_used": 0.71991,
+  "lead_over_past_games": [
+   0.096,
+   0.075,
+   0.117
+  ],
+  "lead_over_least_used": [
+   0.061,
+   0.042,
+   0.079
+  ],
+  "biggest_riser_was_listed": 0.60569,
+  "someone_unlisted_came_through": 0.63501
+ }
 }

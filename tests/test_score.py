@@ -13,8 +13,8 @@ def sheet(**extra):
 
 
 def box(**minutes):
-    rows = [("g", "d", "AAA", int(k[1:]), float(m), float(m)) for k, m in minutes.items()]
-    return pd.DataFrame(rows, columns=["game", "day", "team_code", "player", "min", "load"])
+    rows = [("g", "d", "AAA", int(k[1:]), f"Man {k[1:]}", float(m), float(m)) for k, m in minutes.items()]
+    return pd.DataFrame(rows, columns=["game", "day", "team_code", "player", "name", "min", "load"])
 
 
 def test_a_night_he_sat_is_graded_by_hand():
@@ -71,7 +71,8 @@ def test_the_ball_is_not_judged_when_he_did_not_play():
 
 def test_graded_sheets_come_back_as_replays():
     entries = [{"day": "d", "forecast": {"sheets": [sheet()]}}]
-    done = score.finished(entries, score.scorecard(entries, box(m11=26, m13=36)))
+    logs = box(m11=26, m13=36)
+    done = score.finished(entries, score.scorecard(entries, logs), logs)
     assert [(p["a"], p["up"]) for p in done[0]["players"][:3]] == [(26, True), (0, False), (36, True)]
     assert done[0]["date"] == "d"
 
@@ -88,3 +89,11 @@ def test_the_scorecard_counts_wrong_ball_calls_as_wrong():
     entries = [{"day": "d", "forecast": {"sheets": [sheet()]}}]
     wrong, right = (score.scorecard(entries, box(m11=a, m13=b)) for a, b in ((26, 36), (36, 26)))
     assert [(c["ball_named"], c["ball_right"]) for c in (wrong, right)] == [(1, 0), (1, 1)]
+
+
+def test_the_biggest_jump_from_an_unlisted_man_is_owned_up_to():
+    before = pd.concat([box(m11=20, m16=4).assign(game=f"g{i}", day=f"a{i}") for i in range(3)])
+    entries = [{"day": "d", "forecast": {"sheets": [sheet()]}}]
+    for tonight, owned in ((box(m11=26, m16=21), {"n": "Man 16", "x": 17}), (box(m11=45, m16=21), None)):
+        logs = pd.concat([before, tonight], ignore_index=True)
+        assert score.finished(entries, score.scorecard(entries, logs), logs)[0]["off"] == owned
