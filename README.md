@@ -1,0 +1,78 @@
+# Next Man Up
+
+**When a star is ruled out, who deserves your attention?**
+
+An assistant coach hears that tonight's opponent has lost its star. He has minutes to brief his staff. Next Man Up shows him one thing: the names, sized by how likely each man is to play a lot more.
+
+![Three screens: the answer, the detail behind one name, and what really happened](design/shots/names-restored.png)
+
+- **Bigger name:** better chance of 5+ extra minutes tonight.
+- **Crossed out:** past games oversell him.
+- **Orange ball:** the man left who usually runs the offense.
+- **What happened?** The lights go out, and only the men who came through light up. Our misses are shown the same way.
+
+## The finding
+
+Most tools answer this with a "with or without" split: how a teammate did in past games the star missed. **When those games promise 9 extra minutes, he gets 4.** We checked 1,380 cases since 2023-24.
+
+## How good is it?
+
+Measured the way the live job works: only what was known at midnight Eastern, trained only on earlier seasons, over 2,285 real absences from 2023-24 to 2025-26.
+
+| | Next Man Up | Picked at random |
+|---|---|---|
+| Our three biggest names include someone who came through | **78%** | 61% |
+| Our single biggest name came through | **48%** | 28% |
+
+The sizes are honest on average: names we give 48% come through 51% of the time, and the worst of five groups is 3 points off.
+
+**Where it is weaker**
+
+- With one regular out, names come through a little less than they look (up to 6 points). With two or more out at once, more than they look (up to 13 points).
+- A typical minutes forecast misses by 5.2 minutes. The plain ten-game average misses by 5.8.
+- It forecasts minutes, not matchups.
+- No coach has tested it yet.
+
+Every number here and on the site comes from [`data/evidence.json`](data/evidence.json), except the 9 and 4, which come from [`feasibility/lineupshock/splits.py`](feasibility/lineupshock/splits.py).
+
+## How it works
+
+The coach hears the news before any public feed. So instead of chasing it, one free job a day prepares a sheet for **every regular on every team playing**, as if he were out. The coach taps who is out, and the sheet is already there.
+
+```
+public data -> checks -> features -> forecast -> checks -> sealed ledger -> static site
+                                                                 |
+                                            next day: graded against the box score
+```
+
+- **No servers, no secrets, no cost.** GitHub Actions and Pages.
+- **Forecasts are sealed before tip-off** in a [hash-chained ledger](ledger/README.md), then graded automatically. Misses count like hits.
+- **Bad or late data stops the build.** The site keeps the last good sheets and shows their date.
+
+The design, its limits and the ideas that failed are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PLAN.md](docs/PLAN.md).
+
+## Run it
+
+Needs [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+```
+
+```bash
+uv run python -m nextman build
+```
+
+```bash
+uv run python -m nextman score
+```
+
+```bash
+uv run python -m http.server -d site 8000
+```
+
+Tests: `uv run pytest`. Rebuild the evidence from raw data: `uv run python -m nextman freeze`.
+
+## Credits
+
+Data: [sportsdataverse](https://github.com/sportsdataverse), CC BY 4.0, originally published by NBA.com. Type: Sofia Sans, SIL Open Font License. Independent and non-commercial. Not affiliated with, or endorsed by, the NBA or any team.

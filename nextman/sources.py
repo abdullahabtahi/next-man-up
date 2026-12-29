@@ -105,15 +105,17 @@ def daily_path(folder: Path, kind: str, season: int, day: str) -> Path:
     return folder / "daily" / DAILY[kind].format(season=season, day=day)
 
 
-def fetch_daily(folder: Path, season: int, day: str, *, refresh: bool = True) -> list[Source]:
+def fetch_daily(
+    folder: Path, season: int, day: str, *, refresh: bool = True, kinds: tuple[str, ...] = tuple(DAILY)
+) -> list[Source]:
     """Everything tonight's sheet needs, fresh on every run. Fetched side by side to stay quick."""
 
     def one(kind: str) -> Source:
         url = f"{RAW}/{DAILY[kind].format(season=season, day=day)}"
         return _keep(kind, season, url, daily_path(folder, kind, season, day), refresh=refresh)
 
-    with ThreadPoolExecutor(len(DAILY)) as pool:
-        return list(pool.map(one, DAILY))
+    with ThreadPoolExecutor(len(kinds)) as pool:
+        return list(pool.map(one, kinds))
 
 
 def as_records(found: list[Source]) -> list[dict]:

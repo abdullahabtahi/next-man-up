@@ -10,3 +10,6 @@ feasibility/**/__pycache__/
 .ruff_cache/
 __pycache__/
 .DS_Store
+site/data/tonight.json
+site/data/score.json
+site/data/season.json

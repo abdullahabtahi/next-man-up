@@ -1,4 +1,10 @@
-"""python -m nextman freeze | build | score | verify"""
+"""The daily job, one word at a time.
+
+build    fetch today's data, forecast every game and seal it (does nothing if today is already sealed)
+score    grade past sheets and write the files the site reads
+verify   recompute every hash in the ledger
+freeze   relearn from finished seasons and measure the evidence again (once a year)
+"""
 
 import argparse
 import json
@@ -91,7 +97,9 @@ def publish(day: str, folder: Path = LEDGER, site: Path = SITE) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="nextman", description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog="nextman", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("job", choices=["freeze", "build", "score", "verify"])
     parser.add_argument("--day", help="slate date in US Eastern time, YYYY-MM-DD (default: today)")
     args = parser.parse_args(argv)
@@ -105,9 +113,8 @@ def main(argv: list[str] | None = None) -> int:
             say(f"{found['all']['sheets']} past sheets, worst gap {found['all']['worst_gap']}")
         elif args.job == "build":
             build(day, now)
-            publish(day)
         elif args.job == "score":
-            sources.fetch_daily(CACHE, season_of(day), day)
+            sources.fetch_daily(CACHE, season_of(day), day, kinds=("logs",))
             publish(day)
         else:
             say(f"{len(ledger.verify(LEDGER))} sealed days, chain intact")
