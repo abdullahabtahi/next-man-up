@@ -21,6 +21,11 @@ def test_past_without_counts_only_games_since_the_star_joined(season):
     assert marks.past_without(team, 4, star=0, man=1) is None
 
 
+def test_past_without_needs_three_games_together(season):
+    team = team_with(season, [[30, 20], [30, 20], [0, 28], [0, 30]])
+    assert marks.past_without(team, 4, star=0, man=1) is None
+
+
 def test_the_ball_needs_a_clear_lead_and_skips_the_missing(season):
     load = np.tile([30, 24, 22, 8, 7, 6], (15, 1))
     team, everyone = team_with(season, np.full((15, 6), 30.0), load), np.zeros(6, bool)

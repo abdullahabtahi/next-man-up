@@ -10,6 +10,7 @@ import argparse
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -23,6 +24,8 @@ from nextman.history import load_season
 ROOT = Path(__file__).parents[1]
 CACHE, LEDGER, SITE = ROOT / ".cache", ROOT / "ledger", ROOT / "site" / "data"
 WAIT = 75  # exit code: nothing is wrong, the data is simply not there yet
+PATIENCE = pd.Timedelta(hours=2)  # wait for late box scores until this long before the first tip
+Clock = Callable[[], pd.Timestamp]
 
 
 def say(text: str) -> None:
@@ -56,7 +59,11 @@ def with_this_season(answered: pd.DataFrame, season: int) -> pd.DataFrame:
     return pd.concat([answered, recent], ignore_index=True)
 
 
-def build(day: str, now: pd.Timestamp, folder: Path = LEDGER, *, refresh: bool = True) -> dict | None:
+def right_now() -> pd.Timestamp:
+    return pd.Timestamp(datetime.now(UTC).replace(microsecond=0))
+
+
+def build(day: str, folder: Path = LEDGER, *, clock: Clock = right_now, refresh: bool = True) -> dict | None:
     """Fetch, forecast and seal one day. None if that day is already sealed."""
     if any(entry["day"] == day for entry in ledger.verify(folder)):
         say(f"{day} is already sealed")
@@ -65,17 +72,24 @@ def build(day: str, now: pd.Timestamp, folder: Path = LEDGER, *, refresh: bool =
     used = sources.fetch_daily(CACHE, season, day, refresh=refresh)
     used += sources.fetch(CACHE, [season - 1]) + sources.fetch(CACHE, [season], refresh=refresh)
     slate = live.load_slate(CACHE, season, day)
+    if (behind := tonight.waiting(slate)) and clock() < slate.games.tip_utc.min() - PATIENCE:
+        raise sources.NotYet(f"last box score missing or partial: {', '.join(behind)}")
     models, answered, hashes = frozen.load()
-    answered = with_this_season(answered, season)
-    forecast = tonight.build(slate, models, answered, now)
+    forecast = tonight.build(slate, models, with_this_season(answered, season))
+    sealed_at = clock()  # read last, so the stamp is never earlier than the forecast
+    forecast["sheets"], late = tonight.started(forecast["sheets"], sealed_at)
+    forecast["skipped"] += late
     record = {
-        "sealed_at": now.isoformat(),
+        "sealed_at": sealed_at.isoformat(),
         "code": commit(),
         "learned_from": {"seasons": list(models.seasons), **hashes},
         "inputs": sources.as_records(used),
         "grading": tonight.GRADING,
     }
     entry = ledger.seal(folder, forecast, record)
+    if entry is None:
+        say(f"{day} was sealed by another run")
+        return None
     count = f"{len(forecast['sheets'])} sheets, {len(forecast['skipped'])} skipped"
     say(f"{day}: {count}, sealed {entry['hash'][:12]}")
     return entry
@@ -84,7 +98,8 @@ def build(day: str, now: pd.Timestamp, folder: Path = LEDGER, *, refresh: bool =
 def publish(day: str, folder: Path = LEDGER, site: Path = SITE) -> dict:
     """Write what the site reads: the newest sealed day, the scorecard and the evidence."""
     past = ledger.verify(folder)
-    logs = live.box_scores(CACHE, season_of(day))
+    seasons = {season_of(day), *(season_of(entry["day"]) for entry in past)}
+    logs = pd.concat([live.box_scores(CACHE, year) for year in sorted(seasons)], ignore_index=True)
     card = score.scorecard(past, logs)
     newest = past[-1] if past else None
     write(site / "tonight.json", None if newest is None else {
@@ -103,8 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("job", choices=["freeze", "build", "score", "verify"])
     parser.add_argument("--day", help="slate date in US Eastern time, YYYY-MM-DD (default: today)")
     args = parser.parse_args(argv)
-    now = pd.Timestamp(datetime.now(UTC).replace(microsecond=0))
-    day = args.day or f"{now.tz_convert(ZoneInfo('America/New_York')):%Y-%m-%d}"
+    day = args.day or f"{right_now().tz_convert(ZoneInfo('America/New_York')):%Y-%m-%d}"
     try:
         if args.job == "freeze":
             sources.fetch(CACHE, [*frozen.TRAIN, frozen.TRAIN[-1] + 1])
@@ -112,9 +126,10 @@ def main(argv: list[str] | None = None) -> int:
             write(SITE / "replays.json", replays.build(CACHE))
             say(f"{found['all']['sheets']} past sheets, worst gap {found['all']['worst_gap']}")
         elif args.job == "build":
-            build(day, now)
+            build(day)
         elif args.job == "score":
-            sources.fetch_daily(CACHE, season_of(day), day, kinds=("logs",))
+            for year in {season_of(day), *(season_of(entry["day"]) for entry in ledger.verify(LEDGER))}:
+                sources.fetch_daily(CACHE, year, day, kinds=("logs",))
             publish(day)
         else:
             say(f"{len(ledger.verify(LEDGER))} sealed days, chain intact")

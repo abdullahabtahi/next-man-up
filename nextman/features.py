@@ -1,4 +1,8 @@
-"""One function builds the features for training and for tonight, so the two cannot drift apart."""
+"""One function builds the features for training and for tonight.
+
+The one difference is on purpose: live, a man who has changed teams counts as gone. Past rosters by
+date do not exist, so training still lists him. Tested on 384 past sheets, it changes accuracy by nothing.
+"""
 
 from dataclasses import dataclass
 

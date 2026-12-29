@@ -21,7 +21,7 @@ jobs:
       id-token: write # sign it
       attestations: write
     outputs:
-      show: ${{ steps.build.outputs.sealed == 'true' || github.event_name != 'schedule' }}
+      ready: ${{ steps.ready.outputs.ready }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +32,8 @@ jobs:
         name: Forecast and seal
         run: |
           code=0; uv run --no-dev python -m nextman build || code=$?
-          if [ "$code" -ne 0 ] && [ "$code" -ne 75 ]; then exit "$code"; fi  # 75: the data is not there yet
+          if [ "$code" -eq 75 ]; then code=0; fi  # the data is not there yet: normal, try again later
+          echo "code=$code" >> "$GITHUB_OUTPUT"
           day=$(git status --porcelain ledger | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' || true)
           if [ -n "$day" ]; then { echo "sealed=true"; echo "day=$day"; } >> "$GITHUB_OUTPUT"; fi
       - name: Sign today's entry
@@ -51,15 +52,18 @@ jobs:
           git commit -m "chore: seal $DAY"
           git push origin HEAD:main
       - name: Grade and write the site's data
-        if: steps.build.outputs.sealed == 'true' || github.event_name != 'schedule'
         run: uv run --no-dev python -m nextman score
-      - if: steps.build.outputs.sealed == 'true' || github.event_name != 'schedule'
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
+      - id: ready
+        run: echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Report a stopped build # the last good sheets stay up, and this run shows red
+        if: steps.build.outputs.code != '0'
+        run: exit 1
   site:
     needs: forecast
-    if: needs.forecast.outputs.show == 'true'
+    if: always() && needs.forecast.outputs.ready == 'true' # every run, so one failed deploy heals itself
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

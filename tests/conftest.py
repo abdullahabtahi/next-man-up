@@ -142,6 +142,11 @@ def write_daily(folder: Path, season_folder: Path, *, change=None) -> Path:
     return folder
 
 
+@pytest.fixture(autouse=True)
+def made_up_teams_play_fewer_minutes(monkeypatch):
+    monkeypatch.setattr(live, "FULL", 150)
+
+
 @pytest.fixture
 def daily(tmp_path, folder):
     return lambda change=None: live.load_slate(write_daily(tmp_path, folder, change=change), 2025, DAY)

@@ -62,3 +62,34 @@ def test_real_season_has_the_shape_the_evidence_used():
     assert 6500 < len(frame) < 8500
     assert frame.groupby(["game", "team", "star"]).ngroups > 700
     assert pd.notna(frame[FEATURES]).all().all()
+
+
+def test_eligibility_and_role_features_are_what_they_say(season):
+    team, i = one(season), 20
+    minutes = np.zeros_like(team.minutes[:, :6])
+    minutes[:i] = [30, 28, 20, 12, 8, 30]
+    minutes[i - 1, 5] = 0  # a regular who already missed the last game
+    small, group = replace(team, minutes=minutes, players=np.arange(6)), np.array(list("GFGFGC"))
+    out = np.array([True, False, False, False, False, True])
+    recent = Recent.before(small, i)
+    assert list(available(recent, out)) == [1, 2, 3]  # eight minutes a game is too few
+    made = pd.DataFrame(rows(small, i, out, np.array([1, 2]), group), columns=FEATURES)
+    assert list(made.missing_regular) == [60, 60]
+    assert list(made.missing_same_position) == [0, 30]  # only man 2 shares a position with man 0
+    assert list(made.missing_all) == [60, 60]
+    assert list(made.new_regular) == list(made.new_all) == [30, 30]  # the long-gone man is not news
+    assert list(made.without_avg) == list(made.usual)  # never seen without both, so nothing is claimed
+
+
+def test_one_past_game_without_him_is_not_enough_to_claim_anything(season):
+    team, i = one(season), 20
+    minutes = np.zeros_like(team.minutes[:, :3])
+    minutes[:i] = [30, 20, 20]
+    minutes[5] = [0, 40, 40]
+    small, who = replace(team, minutes=minutes, players=np.arange(3)), np.array([1])
+    out = np.array([True, False, False])
+    one_game = pd.DataFrame(rows(small, i, out, who, np.array(list("GGG"))), columns=FEATURES)
+    assert (one_game.without_n[0], one_game.without_avg[0]) == (1, one_game.usual[0])
+    minutes[6] = [0, 36, 40]
+    two_games = pd.DataFrame(rows(small, i, out, who, np.array(list("GGG"))), columns=FEATURES)
+    assert (two_games.without_n[0], two_games.without_avg[0]) == (2, 38)

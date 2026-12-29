@@ -13,8 +13,8 @@ def sheet(**extra):
 
 
 def box(**minutes):
-    rows = [("g", "AAA", int(k[1:]), float(m), float(m)) for k, m in minutes.items()]
-    return pd.DataFrame(rows, columns=["game", "team_code", "player", "min", "load"])
+    rows = [("g", "d", "AAA", int(k[1:]), float(m), float(m)) for k, m in minutes.items()]
+    return pd.DataFrame(rows, columns=["game", "day", "team_code", "player", "min", "load"])
 
 
 def test_a_night_he_sat_is_graded_by_hand():
@@ -39,7 +39,7 @@ def test_a_night_he_played_is_listed_but_not_graded():
 
 
 def test_no_box_score_means_waiting():
-    entries = [{"day": "2026-12-29", "forecast": {"sheets": [sheet(), sheet(id="h-10", game="h")]}}]
+    entries = [{"day": "d", "forecast": {"sheets": [sheet(), sheet(id="h-10", game="h")]}}]
     card = score.scorecard(entries, box(m11=26, m13=36))
     assert (card["sheets"], card["graded"], card["waiting"], card["he_played"]) == (2, 1, 1, 0)
     assert card["three"] == 1.0
@@ -57,3 +57,28 @@ def test_said_against_happened_adds_up():
     card = score.scorecard(entries, box(m11=26, m13=36))
     assert card["said"] == pytest.approx(1.3)
     assert card["happened"] == 2
+
+
+def test_a_game_moved_to_another_day_is_void():
+    card = score.scorecard([{"day": "earlier", "forecast": {"sheets": [sheet()]}}], box(m11=26))
+    assert (card["moved"], card["graded"], card["waiting"]) == (1, 0, 0)
+
+
+def test_the_ball_is_not_judged_when_he_did_not_play():
+    assert score.grade_sheet(sheet(), box(m12=20))["ball"] is None
+    assert score.grade_sheet(sheet(), box(m11=40, m12=20))["ball"] is True
+
+
+def test_graded_sheets_come_back_as_replays():
+    entries = [{"day": "d", "forecast": {"sheets": [sheet()]}}]
+    done = score.finished(entries, score.scorecard(entries, box(m11=26, m13=36)))
+    assert [(p["a"], p["up"]) for p in done[0]["players"][:3]] == [(26, True), (0, False), (36, True)]
+    assert done[0]["date"] == "d"
+
+
+def test_a_fourth_name_coming_through_does_not_count_as_our_top_three():
+    names = [{"id": i, "c": 0.9 - i / 10, "exact": 10.0, "u": 10, "ball": False} for i in range(5)]
+    grade = score.grade_sheet(
+        {**sheet(), "star_id": 99, "players": names}, box(m0=10, m1=10, m2=10, m3=30, m4=10)
+    )
+    assert (grade["biggest"], grade["three"], grade["hits"]) == (False, False, [3])

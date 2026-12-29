@@ -56,12 +56,21 @@ def test_removing_a_day_is_caught(chain):
         ledger.verify(chain)
 
 
-def test_a_forecast_sealed_after_tip_is_refused_by_the_check(tmp_path):
-    ledger.seal(tmp_path, *day("2026-12-29", tip="13:00"))
+def test_a_forecast_is_never_sealed_after_tip(tmp_path):
     with pytest.raises(ledger.LedgerError, match="sealed after tip-off"):
-        ledger.verify(tmp_path)
+        ledger.seal(tmp_path, *day("2026-12-29", tip="13:00"))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_clock_set_back_or_a_renamed_file_is_caught(chain):
+    forecast, _ = day("2027-01-01")
+    with pytest.raises(ledger.LedgerError, match="out of order"):
+        ledger.seal(chain, forecast, {"sealed_at": "2026-12-30T10:00:00+00:00"})
+    (chain / "2026-12-31.json").rename(chain / "2027-01-02.json")
+    with pytest.raises(ledger.LedgerError, match="different days"):
+        ledger.verify(chain)
 
 
 def test_days_cannot_be_added_behind_the_chain(chain):
-    with pytest.raises(ledger.LedgerError, match="cannot seal"):
+    with pytest.raises(ledger.LedgerError, match="out of order"):
         ledger.seal(chain, *day("2026-12-01"))

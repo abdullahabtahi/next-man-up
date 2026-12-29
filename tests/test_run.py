@@ -6,7 +6,8 @@ import pandas as pd
 import pytest
 
 from nextman import __main__ as run
-from nextman import frozen, sources
+from nextman import frozen, marks, sources
+from nextman.history import team_seasons
 from tests.conftest import DAY, write_daily
 
 MORNING = pd.Timestamp(f"{DAY}T14:00:00Z")
@@ -77,13 +78,31 @@ def offline(monkeypatch, tmp_path, folder, learned):
 
 
 def test_a_day_is_built_once_sealed_and_published(offline):
-    entry = run.build(DAY, MORNING, offline / "ledger")
+    entry = run.build(DAY, offline / "ledger", clock=lambda: MORNING)
     assert entry["forecast"]["sheets"]
-    assert run.build(DAY, MORNING, offline / "ledger") is None
+    assert entry["sealed_at"] == MORNING.isoformat()
+    assert run.build(DAY, offline / "ledger", clock=lambda: MORNING) is None
     card = run.publish(DAY, offline / "ledger", offline / "site")
     assert card["waiting"] == card["sheets"] > 0
     shown = json.loads((offline / "site" / "tonight.json").read_text())
     assert shown["hash"] == entry["hash"]
+
+
+def test_the_seal_carries_the_time_it_was_made_not_the_time_it_started(offline):
+    ticks = iter(pd.date_range("2025-01-08T23:59:59Z", periods=9, freq="4s"))
+    entry = run.build(DAY, offline / "ledger", clock=lambda: next(ticks))
+    first_tip = {s["game"] for s in entry["forecast"]["sheets"]}
+    assert entry["sealed_at"] > "2025-01-08T23:59:59" or first_tip == {"00299999"}
+    assert all(s["tip_utc"] > entry["sealed_at"] for s in entry["forecast"]["sheets"])
+
+
+def test_an_early_run_waits_for_a_late_box_score_but_not_forever(offline, monkeypatch):
+    monkeypatch.setattr(run.tonight, "waiting", lambda slate: ["Town Alphas"])
+    with pytest.raises(sources.NotYet, match="Town Alphas"):
+        run.build(DAY, offline / "ledger", clock=lambda: MORNING)
+    late = pd.Timestamp("2025-01-08T22:30:00Z")
+    entry = run.build(DAY, offline / "ledger", clock=lambda: late)
+    assert {"what": "Town Alphas", "why": "last box score not in yet"} in entry["forecast"]["skipped"]
 
 
 def test_the_command_says_wait_stop_or_done(offline, monkeypatch, capsys):
@@ -115,3 +134,43 @@ def test_frozen_evidence_matches_the_frozen_table():
 def test_nothing_a_browser_cannot_read_is_ever_written(tmp_path):
     with pytest.raises(ValueError, match="JSON"):
         run.write(tmp_path / "x.json", {"number": float("nan")})
+
+
+def test_the_evidence_is_counted_correctly_on_a_table_small_enough_to_check():
+    """Two nights, five men each. Night b has two regulars out, so it appears as two sheets."""
+    base = {"season": 2025, "usual": 20.0, "low": 10.0, "minutes": 20.0, "high": 30.0, "new_regular": 30.0}
+    rows = []
+    for game, star, gains in (
+        ("a", 1, [9, 0, 0, 0, 0]),
+        ("b", 1, [0, 0, 0, 9, 9]),
+        ("b", 2, [0, 0, 0, 9, 9]),
+    ):
+        for k, gain in enumerate(gains):
+            rows.append(
+                {**base, "game": game, "team": 7, "star": star, "chance": 0.5 - k / 10, "actual": 20.0 + gain}
+            )
+    balls = pd.DataFrame(
+        {"season": [2025, 2025, 2025], "played": [True, True, False], "right": [True, False, False]}
+    )
+    crossed = pd.DataFrame({"past": [30.0], "forecast": [20.0], "usual": [18.0], "actual": [22.0]})
+    found = frozen.evidence(pd.DataFrame(rows).assign(season=2025), balls, crossed, [2025])
+    assert found["one_regular_out"]["sheets"] == 1
+    assert found["two_or_more_out"]["sheets"] == 2
+    assert found["one_regular_out"]["top_three"] == 1.0
+    assert found["two_or_more_out"]["top_three"] == 0.0
+    assert found["two_or_more_out"]["random_three"] == 0.9
+    assert (found["ball"]["right"], found["ball"]["right_when_he_played"]) == (0.333, 0.5)
+    assert found["crossed_out"]["we_were_closer"] == 1.0
+
+
+def test_only_names_we_would_cross_out_are_counted_as_crossed_out(season):
+    team = next(team_seasons(season))
+    games = [i for i in range(20, len(team.games)) if team.minutes[i, 1] > 0]
+    tested = pd.DataFrame({
+        "game": [team.games[i] for i in games], "team": team.team, "season": 2025,
+        "star": int(team.players[0]), "player": int(team.players[1]), "minutes": 27.0, "usual": 30.0,
+        "actual": 30.0})  # fmt: skip
+    past = [marks.past_without(team, i, 0, 1) for i in games]
+    expected = sum(1 for found in past if found and found[0] - 27.0 >= 5)
+    assert 0 < sum(1 for found in past if found and found[0] >= 27.0)
+    assert len(frozen.chased(season, tested)) == expected < sum(1 for f in past if f and f[0] >= 27.0)

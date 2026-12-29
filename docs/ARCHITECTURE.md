@@ -71,12 +71,12 @@ A sheet counts only if its man played 0 minutes. About 8% of sheets will ever co
 | Cloudflare Pages + Workers | Good fallback. A second account and a token to manage |
 | AWS (S3, Lambda, CloudFront) | Not needed. A new free account closes after six months or when credits run out |
 
-**Known limits.** GitHub schedules can start late or be dropped at busy times, so the job is tried every 30 minutes from 8:17am to 6:47pm Eastern, and repeats are harmless: the first sealed forecast stands. Games that tip before the build get no sheet, and the page says so.
+**Known limits.** GitHub schedules can start late or be dropped at busy times, so the job is tried every 30 minutes from 8:17am to 6:47pm Eastern, and repeats are harmless: the first sealed forecast stands. Games that tip before the build get no sheet, and the foot of the page names every game or team without one, with the reason.
 
 ## Quality bar
 
 - Python 3.12, `uv` lockfile, `ruff`, `pytest`, 80%+ coverage on `nextman/`.
-- Tests that matter most: no information from after midnight leaks in; features equal the research code's on real nights; a tampered ledger is caught; stale or broken data stops the build.
+- Tests that matter most: no information from after midnight leaks in; features equal the research code's on real nights; a tampered ledger is caught; stale or broken data stops the build. Known mistakes are also put back into the code on purpose, to check that a test catches each one.
 - Workflows: actions pinned to exact commits, least permissions, no secrets.
 - Site: WCAG 2.2 AA target, works at 320px, loads no third-party code.
 
@@ -95,6 +95,7 @@ Rule for all: a serious finding is fixed and rechecked before the next milestone
 | Risk | Answer |
 |---|---|
 | Dataset stops or changes shape | Contracts stop the build; the site keeps the last good sheet with its date; last season's replays always work |
+| A team files no report by midnight | Usual on back-to-back nights. Its regulars still get sheets, and the page says others may be out too |
 | Data terms | Only the CC BY 4.0 dataset is used, with credit, non-commercially. Its content still originates from the NBA, whose terms limit databases of regularly updated statistics. We publish forecasts and a few averages, not the data. The owner should read the terms before launch; this is not legal advice |
 | One or several regulars out | With one out, the biggest names come through a little less than they look. With two or more, clearly more: 63% where the size says 51%. The page says so, and a sheet warns when another regular is already out |
 | Teams change habits | "When does this team decide" passed on three past seasons. This season alone is too small to confirm it, so it is shown only for clear cases |

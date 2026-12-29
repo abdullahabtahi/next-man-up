@@ -11,7 +11,8 @@ const ROLE = { G: 'guard', F: 'forward', C: 'center', 'G-F': 'guard-forward', 'F
 const LATE = 0.08; const EARLY = 0.3;   // chance the team settles it two hours before tip: feasibility/lineupshock/out/settle_break.txt
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wide = matchMedia('(min-width: 900px)');   // room for one name's sentence beside the list
-const extra = (p) => p.a - p.u;
+const extra = (p) => (p.up === false ? Math.min(RISE - 1, p.a - p.u) : p.a - p.u);   // 4.6 extra is not 5
+const signed = (p) => `${extra(p) > 0 ? '+' : extra(p) < 0 ? '−' : ''}${Math.abs(extra(p))}`;
 const rose = (p) => p.c != null && (p.up ?? extra(p) >= RISE);
 const holder = (n) => n.players.find((p) => p.ball);
 
@@ -50,7 +51,7 @@ function start({ replays, tonight, season }) {
   // Our worst miss: none of our three biggest names came through, and someone smaller played the most extra minutes.
   const missed = (n) => { const k = known(n); return k.slice(0, 3).some(rose) ? 0 : Math.max(0, ...k.slice(3).map(extra)); };
   const worst = past.reduce((a, b) => (missed(b) > missed(a) ? b : a));
-  const oversold = (n) => known(n).filter((p) => p.s != null && p.s - p.e >= FAR).sort((a, b) => (b.s - b.e) - (a.s - a.e))[0];
+  const oversold = (n) => known(n).slice(3).filter((p) => p.s != null && p.s - p.e >= FAR).sort((a, b) => (b.s - b.e) - (a.s - a.e))[0];
 
   // The coach can back his own man. Kept on this device only, one pick a night, so the two calls can be compared.
   const KEY = 'nmu-picks'; let picks = {};
@@ -60,12 +61,6 @@ function start({ replays, tonight, season }) {
   function mark() {
     document.querySelectorAll('.wall li').forEach((li) => { const on = li.dataset.n === picks[night.id]; li.classList.toggle('mine', on); const b = li.querySelector('.back'); if (b) { b.textContent = on ? 'your pick' : 'back him'; b.setAttribute('aria-pressed', on); } });
   }
-  // Only nights where the coach picked someone and has seen the result.
-  function tally() {
-    const seen = [...season, ...past].filter((n) => picks[n.id] && shownResult.has(n.id)); const you = seen.filter((n) => rose(n.players.find((p) => p.n === picks[n.id]))).length; const us = seen.filter((n) => rose(known(n)[0])).length;
-    return `So far: you ${you}, us ${us}, from ${seen.length} ${seen.length === 1 ? 'night' : 'nights'}.`;
-  }
-  const shownResult = new Set();
   // One plain sentence or two, in one voice. A reason only where his name carries a mark.
   function detail(p, cross) {
     const who = `${p.n}${ROLE[p.pos] ? `, ${ROLE[p.pos]}` : ''}.`;
@@ -74,7 +69,8 @@ function start({ replays, tonight, season }) {
     return `${who} Usually ${p.u} minutes. Tonight about ${p.e}, likely ${p.lo} to ${p.hi}.${mark}${does(p.x)}`;
   }
   // Two Currys on one team need their first names.
-  const shown = (p) => (night.players.filter((q) => surname(q.n) === surname(p.n)).length > 1 ? p.n.replace(/ (Jr\.|Sr\.|I{2,3}|IV)$/, '') : surname(p.n));
+  const men = () => (night.sheets ? night.sheets.map((s) => ({ n: s.star })) : night.players);
+  const shown = (p) => (men().filter((q) => surname(q.n) === surname(p.n)).length > 1 ? p.n.replace(/ (Jr\.|Sr\.|I{2,3}|IV)$/, '') : surname(p.n));
   function item(p, cross) {
     const li = el('li', [cross && 'cross', p.c == null && 'blind', rose(p) && 'rose'].filter(Boolean).join(' '));
     li.dataset.n = p.n; li.dataset.x = extra(p); li.style.setProperty('--c', p.c ?? 0.17); li.style.setProperty('--len', shown(p).length);
@@ -83,7 +79,7 @@ function start({ replays, tonight, season }) {
     if (p.ball) b.append(el('span', 'tag ball'));
     if (cross) b.append(el('span', 'tag before', 'don’t chase'));
     if (p.c == null) b.append(el('span', 'tag before', 'can’t say'));
-    b.append(el('span', 'tag after', p.c == null ? `played ${p.a}` : `${extra(p) > 0 ? '+' : extra(p) < 0 ? '−' : ''}${Math.abs(extra(p))}`));
+    b.append(el('span', 'tag after', p.c == null ? `played ${p.a}` : signed(p)));
     const more = el('div', 'more'); more.hidden = true; more.append(el('p', '', detail(p, cross)));
     const k = el('button', 'tag back', 'back him'); k.type = 'button'; k.onclick = () => { if (stage !== DONE) back(p); };   // sits beside the name, like every other mark on it
     b.onclick = () => { const show = more.hidden; document.querySelectorAll('.more').forEach((m) => { m.hidden = true; m.parentElement.firstElementChild.setAttribute('aria-expanded', 'false'); m.parentElement.classList.remove('open'); }); more.hidden = !show; b.setAttribute('aria-expanded', show); li.classList.toggle('open', show); };
@@ -91,22 +87,24 @@ function start({ replays, tonight, season }) {
   }
   // Tonight's question. Every regular is the same size, because nobody is out yet.
   function choice(s) {
-    const li = el('li'); li.style.setProperty('--c', 0.3); li.style.setProperty('--len', surname(s.star).length);
-    const b = el('button', 'name'); b.type = 'button'; b.append(el('span', 'nm', surname(s.star)));
+    const li = el('li'); li.style.setProperty('--c', 0.3); li.style.setProperty('--len', shown({ n: s.star }).length);
+    const b = el('button', 'name'); b.type = 'button'; b.append(el('span', 'nm', shown({ n: s.star })));
     if (s.status && s.status !== 'Available') b.append(el('span', 'tag', s.status.toLowerCase()));
-    b.onclick = () => go(s.id); li.append(b); return li;
+    b.onclick = () => show(s); li.append(b); return li;
   }
   function verdict() {
     const k = known(night); const up = k.filter(rose).sort((a, b) => extra(b) - extra(a));
-    if (!up.length) return `Nobody played ${RISE} or more extra minutes.`;
+    if (!up.length) return `None of our names played ${RISE} or more extra minutes.`;
     if (rose(k[0])) return `Our biggest name came through: ${shown(k[0])}, ${extra(k[0])} extra minutes.`;
-    return `Our biggest name did not come through. ${shown(up[0])} did: ${extra(up[0])} extra minutes.`;
+    const did = shown(up[0]);
+    return `Our biggest name did not come through. ${did[0].toUpperCase()}${did.slice(1)} did: ${extra(up[0])} extra minutes.`;
   }
   // One line, and only for teams whose habit is clear. Everyone else gets nothing.
   function advice() {
-    if (stage === DONE) return mine() ? `You backed ${shown(mine())}: ${extra(mine()) > 0 ? '+' : ''}${extra(mine())}. ${tally()}` : '';
+    if (stage === DONE) return mine() ? `You backed ${shown(mine())}: ${signed(mine())}. Our biggest name, ${shown(known(night)[0])}: ${signed(known(night)[0])}.` : '';
     if (night.live && night.also_out?.length) return `${list(night.also_out.map(surname))} ${night.also_out.length > 1 ? 'are' : 'is'} out too. These sizes run small.`;
     if (night.wait == null || (night.live && stage === OUT)) return '';
+    if (night.id === first) return '';
     if (stage === OUT) return `Ruled out at ${night.news} ET, ${ago(night.mins)} before tip.`;
     return habit();
   }
@@ -130,51 +128,54 @@ function start({ replays, tonight, season }) {
     ['wait', 'key'].forEach((id) => $(id).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 340 + up.length * gap, fill: 'backwards' }));
   }
   function paint() {
-    const root = document.documentElement.classList; root.toggle('done', stage === DONE); root.toggle('morning', stage === MORNING); if (stage === DONE) shownResult.add(night.id);
+    const root = document.documentElement.classList; root.toggle('done', stage === DONE); root.toggle('morning', stage === MORNING);
     const game = `${team(night.team)} ${night.home ? 'v' : 'at'} ${team(night.opp)}`;
-    const title = stage === ASK ? `Who is out${fresh ? ' tonight' : ''}?` : `${night.star} is ${stage === MORNING ? (night.status ?? 'questionable').toLowerCase() : 'out'}.`;
+    const healthy = night.live && !/Out|Questionable|Doubtful/.test(night.status);
+    const title = stage === ASK ? `Who is out${fresh ? ' tonight' : ''}?` : healthy ? `Without ${night.star}` : `${night.star} is ${stage === MORNING ? (night.status ?? 'questionable').toLowerCase() : 'out'}.`;
     $('who').textContent = title; document.title = `${title} ${game} | Next Man Up`; $('wait').textContent = stage === ASK ? '' : advice();
     const size = `${stage === MORNING ? 'If he sits: bigger' : 'Bigger'} name, better chance of ${RISE}+ extra minutes.`;
-    $('key').replaceChildren(...(stage === ASK ? [`${game}, ${night.tip} ET. Tap him, and see who to prepare for.`] : stage === DONE ? [mine() ? '' : `${night === worst ? 'Our worst miss. ' : ''}${verdict()}`] : [size, ...(stage === OUT ? [el('span', 'hint', ' Tap one for details.')] : [])]));
+    $('key').replaceChildren(...(stage === ASK ? [`${game}, ${night.tip} ET. Tap him, and see who to prepare for.${night.sheets.some((s) => s.reported === false) ? ` The ${team(night.team)} had not filed their injury report by midnight, so others may be out too.` : ''}`] : stage === DONE ? [mine() ? '' : `${night === worst ? 'Our worst miss. ' : ''}${verdict()}`] : [size, ...(stage === OUT ? [el('span', 'hint', ' Tap one for details.')] : [])]));
     const ball = document.querySelector('.ball'); if (ball) ball.textContent = stage !== DONE ? 'has the ball' : night.ballok ? 'ran the offense' : 'did not run the offense';
     $('flip').hidden = stage === ASK; $('flip').textContent = night.live && stage === OUT ? 'Someone else is out' : ['He’s ruled out', 'What happened?', 'Next night'][stage];
     document.querySelector('meta[name=theme-color]').content = stage === DONE ? '#000000' : '#ffffff';
   }
-  const unsure = (n) => (n.live ? /Questionable|Doubtful/.test(n.status) : n.wait != null);
+  const unsure = (n) => (n.live ? /Questionable|Doubtful/.test(n.status) : n.wait != null && n.id !== first);
   const place = () => nights.findIndex((n) => n.id === (night.parent ?? night.id));
   const landing = () => (fresh ? teams.find((t) => t.sheets.some((s) => s.status === 'Questionable')) ?? teams[0] : null) ?? past.find((n) => n.id === first) ?? past[0];
   function open(id, done = false) {
-    night = [...nights, ...sheets].find((n) => n.id === id) ?? landing(); const i = place(); stop();
-    stage = night.sheets ? ASK : done ? DONE : unsure(night) ? MORNING : OUT;
+    const asked = [...nights, ...sheets].find((n) => n.id === id); if (id && !asked) history.replaceState(null, '', location.pathname);
+    night = asked ?? landing(); const i = place(); stop();
+    stage = night.sheets ? ASK : done && !night.live ? DONE : unsure(night) ? MORNING : OUT;
     $('night').value = nights[i].id; $('prev').setAttribute('aria-disabled', i === 0); $('next').setAttribute('aria-disabled', i === nights.length - 1);
     if (stage === ASK) { $('wall').replaceChildren(...night.sheets.map(choice)); paint(); return; }
     const cross = oversold(night); const blind = night.players.filter((p) => p.c == null);
-    $('wall').replaceChildren(...known(night).map((p) => item(p, p === cross)), ...blind.map((p) => item(p, false))); mark(); if (wide.matches) document.querySelector('#wall button').click(); paint(); if (done) reveal();
+    $('wall').replaceChildren(...known(night).map((p) => item(p, p === cross)), ...blind.map((p) => item(p, false))); mark(); if (wide.matches) document.querySelector('#wall button').click(); paint(); if (stage === DONE) reveal();
   }
-  let next = false; const go = (id, done = false) => { next = done; if (location.hash.slice(1) === id) open(id, done); else location.hash = id; };
+  let next = false; const go = (id, done = false) => { next = done; if (location.hash.slice(1) === id) { next = false; open(id, done); } else location.hash = id; };
   const show = (n, done) => { go(n.id, done); scrollTo(0, 0); $('who').focus({ preventScroll: true }); };
   const step = (by) => { const n = nights[place() + by]; if (n) go(n.id); };
-  const label = (n) => `${n.live && fresh ? 'Tonight' : day(n.date)}, ${team(n.team)} ${n.home ? 'v' : 'at'} ${team(n.opp)}`;
+  const label = (n) => `${n.live && fresh ? 'Tonight' : past.includes(n) ? `Replay ${day(n.date)}` : day(n.date)}, ${team(n.team)} ${n.home ? 'v' : 'at'} ${team(n.opp)}`;
   [[fresh ? 'Tonight' : 'Latest sheets', teams], ['This season', season], ['Last season', past]].filter(([, set]) => set.length).forEach(([name, set]) => {
     const group = el('optgroup'); group.label = name; group.append(...set.map((n) => { const o = el('option', '', label(n)); o.value = n.id; return o; })); $('night').append(group);
   });
   $('night').onchange = (e) => go(e.target.value); $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
-  $('flip').onclick = () => { if (night.live && stage === OUT) { go(night.parent); return; } if (stage === DONE) { show(nights[(place() + 1) % nights.length]); return; } stage += 1; paint(); if (stage === DONE) reveal(); else stop(); };
+  $('flip').onclick = () => { if (night.live && stage === OUT) { show({ id: night.parent }); return; } if (stage === DONE) { show(nights[(place() + 1) % nights.length]); return; } stage += 1; scrollTo(0, 0); paint(); if (stage === DONE) reveal(); else stop(); };
   addEventListener('keydown', (e) => { if (e.target.matches('select') || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
   $('eg').onclick = () => show(past.find((n) => n.id === first), false); $('worst').onclick = () => show(worst, true); $('am').onclick = () => show(past.find((n) => n.wait != null && n.wait < LATE) ?? past.find((n) => n.wait != null));
   addEventListener('hashchange', () => { open(location.hash.slice(1), next); next = false; });
   tell(past, tonight, known);
-  $('sheet').hidden = false; $('proof').hidden = false; open(location.hash.slice(1));
+  $('loading').hidden = true; document.querySelector('header').hidden = false; $('sheet').hidden = false; $('proof').hidden = false; open(location.hash.slice(1));
 }
-// Every number in the evidence section is read from the files the pipeline measured, never typed in.
+// The numbers under "Can you trust the size?", the ball and the live record come from the files the pipeline measured.
 const percent = (x) => `${Math.round(100 * x)}%`;
 let proof = {};
 function tell(past, tonight, known) {
-  const { evidence, score } = proof; if (!evidence) return;
+  const { evidence, score } = proof; if (tonight) $('sealed').textContent = `Latest sheets: ${day(tonight.day)}, using what was known at midnight ET, sealed ${new Date(tonight.sealed_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).toLowerCase()} ET. They list regulars who played their team’s last game.${tonight.skipped?.length ? ` No sheet: ${tonight.skipped.map((k) => `${k.what} (${k.why})`).join(', ')}.` : ''} `;
+  if (!evidence) { document.querySelectorAll('.measured').forEach((e) => { e.hidden = true; }); return; }
   const rows = [4, 2, 0].map((k) => evidence.all.fifths[k]);
   document.querySelectorAll('.sizes li').forEach((li, i) => { li.style.setProperty('--c', rows[i][0]); li.querySelector('b').textContent = percent(rows[i][1]); });
   const luck = Math.round(past.reduce((s, n) => s + known(n).filter(rose).length / known(n).length, 0));
-  $('tested').textContent = `Tested on ${evidence.all.sheets.toLocaleString('en-US')} real absences, using only what was known at midnight and only earlier seasons. When two regulars are out at once, the biggest names do better than they look: ${percent(evidence.two_or_more_out.fifths[4][1])}.`;
+  $('tested').textContent = `Tested on ${evidence.all.sheets.toLocaleString('en-US')} real absences, using only what was known at midnight and only earlier seasons. With one regular out the biggest names come through a little less, ${percent(evidence.one_regular_out.fifths[4][1])}; with two or more out, more, ${percent(evidence.two_or_more_out.fifths[4][1])}.`;
   $('won').textContent = `On the ${past.length} nights here our biggest name came through ${past.filter((n) => rose(known(n)[0])).length} times. A teammate picked at random would manage ${luck}.`;
   $('balls').textContent = `When he plays, he leads his team’s offense ${percent(evidence.ball.right_when_he_played)} of the time.`;
   if (!score?.sheets) return;
@@ -182,10 +183,9 @@ function tell(past, tonight, known) {
   $('recordtext').textContent = score.graded
     ? `${score.graded} ${score.graded === 1 ? 'sheet' : 'sheets'} graded so far, from ${score.team_nights} team ${score.team_nights === 1 ? 'night' : 'nights'}. Our three biggest names caught someone who came through ${percent(score.three)} of the time; a random three would manage ${percent(score.random_three)}.${score.graded < 100 ? ' That is too few to judge yet.' : ''}`
     : `${score.sheets} sheets sealed before tip-off, none graded yet. A sheet counts only if its man really sits.`;
-  if (tonight) $('sealed').textContent = `Latest sheets: ${day(tonight.day)}, using what was known at midnight ET, sealed ${new Date(tonight.sealed_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).toLowerCase()} ET. `;
 }
 const load = (name) => fetch(`data/${name}.json`, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json(); });
 const optional = (name, instead) => load(name).catch(() => instead);
 Promise.all([load('replays'), optional('tonight', null), optional('season', []), optional('evidence', null), optional('score', null)])
   .then(([replays, tonight, season, evidence, score]) => { proof = { evidence, score }; start({ replays, tonight, season: season ?? [] }); })
-  .catch((error) => { console.error(error); $('fail').hidden = false; document.querySelector('header').hidden = true; });
+  .catch((error) => { console.error(error); $('loading').hidden = true; $('sheet').hidden = true; document.querySelector('header').hidden = true; $('fail').hidden = false; });

@@ -120,30 +120,54 @@ def team_sheets(ctx: Context, game: pd.Series, side: str) -> list[dict]:
                 "status": str(status[star]),
                 "wait": ctx.advice.get((game.game, man)),
                 "also_out": [ctx.slate.names[p] for p in others],
+                "reported": team.team not in ctx.slate.unreported,
                 "players": names,
             }
         )
     return sorted(made, key=lambda s: -s["usual"])
 
 
-def build(slate: Slate, models: Models, answered: pd.DataFrame, now: pd.Timestamp) -> dict:
+def started(sheets: list[dict], now: pd.Timestamp) -> tuple[list[dict], list[dict]]:
+    """Split off anything whose game has begun, so nothing is ever sealed late."""
+    late = {s["game"]: f"{s['ab']} and {s['oab']}" for s in sheets if pd.Timestamp(s["tip_utc"]) <= now}
+    reasons = [{"what": what, "why": "started before today's sheets were ready"} for what in late.values()]
+    return [s for s in sheets if s["game"] not in late], reasons
+
+
+def waiting(slate: Slate) -> list[str]:
+    """Teams playing tonight whose last box score is not in, or only partly in."""
+    on = slate.games[~slate.games.postponed]
+    return [
+        game[f"{side}_name"]
+        for _, game in on.iterrows()
+        for side in ("away", "home")
+        if waiting_for_box_score(slate, game[side])
+    ]
+
+
+def build(slate: Slate, models: Models, answered: pd.DataFrame) -> dict:
     """All of tonight's sheets, and a reason for every game or team that gets none."""
     ctx, sheets, skipped = context(slate, models, answered), [], []
+    behind = set(waiting(slate))
     for _, game in slate.games.iterrows():
         label = f"{game.away_code} at {game.home_code}"
         if game.postponed:
             skipped.append({"what": label, "why": "postponed"})
         elif not game.clock_known:
             skipped.append({"what": label, "why": "tip-off time not known"})
-        elif now >= game.tip_utc:
-            skipped.append({"what": label, "why": "started before today's sheets were ready"})
         else:
             for side in ("away", "home"):
-                if waiting_for_box_score(slate, game[side]):
-                    skipped.append({"what": game[f"{side}_name"], "why": "last box score not in yet"})
-                else:
-                    sheets.extend(team_sheets(ctx, game, side))
-    if not len(slate.games):
+                name = game[f"{side}_name"]
+                if name in behind:
+                    skipped.append({"what": name, "why": "last box score not in yet"})
+                    continue
+                made = team_sheets(ctx, game, side)
+                sheets.extend(s for s in made if usual_enough(s))
+                skipped.extend({"what": s["star"], "why": "far outside anything tested"} for s in made
+                               if not usual_enough(s))  # fmt: skip
+                if not made:
+                    skipped.append({"what": name, "why": f"needs {WINDOW} games and a healthy regular"})
+    if slate.games.empty:
         skipped.append({"what": "tonight", "why": "no regular-season games"})
     check(sheets)
     return {
@@ -155,13 +179,16 @@ def build(slate: Slate, models: Models, answered: pd.DataFrame, now: pd.Timestam
     }
 
 
+def usual_enough(sheet: dict) -> bool:
+    """Past sheets average a chance between 0.12 and 0.66. Outside a little more than that, say nothing."""
+    return bool(0.08 <= np.mean([p["c"] for p in sheet["players"] if p["c"] is not None]) <= 0.70)
+
+
 def check(sheets: list[dict]) -> None:
-    """A last look at the forecast itself. A strange one stops the build."""
+    """A last look at the forecast itself. An impossible one stops the build."""
     for sheet in sheets:
         known = [p for p in sheet["players"] if p["c"] is not None]
         if any(p["id"] == sheet["star_id"] for p in sheet["players"]):
             raise ContractError(f"{sheet['star']} is listed as his own replacement")
         if not all(0 < p["c"] < 1 and 0 <= p["lo"] <= p["e"] <= p["hi"] <= 48 for p in known):
             raise ContractError(f"impossible forecast on the sheet for {sheet['star']}")
-        if not 0.08 <= np.mean([p["c"] for p in known]) <= 0.55:
-            raise ContractError(f"the sheet for {sheet['star']} is far outside anything seen before")

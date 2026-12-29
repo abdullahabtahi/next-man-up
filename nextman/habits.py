@@ -23,7 +23,7 @@ def questionable(season: Season) -> pd.DataFrame:
     """Regulars (20+ minutes) listed Questionable at midnight ET, with what is known before the game."""
     known = status_at(season.reports, midnight(season.reports))
     keys = [key for key, status in known.items() if status == "Questionable"]
-    cases = pd.DataFrame(keys, columns=["game", "player"])
+    cases = pd.DataFrame(keys, columns=["game", "player"]).astype({"player": int})
     team = season.reports.drop_duplicates(["game", "player"], keep="last")[["game", "player", "team", "tip"]]
     cases = cases.merge(team, on=["game", "player"]).merge(season.schedule, on=["game", "team"])
     cases = pd.merge_asof(

@@ -6,6 +6,8 @@ independent clock comes from the signed attestation GitHub makes of each entry o
 
 import hashlib
 import json
+import os
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -31,7 +33,13 @@ def when(text: str) -> datetime:
 
 
 def entries(folder: Path) -> list[dict]:
-    return [json.loads(path.read_text()) for path in sorted(folder.glob("????-??-??.json"))]
+    found = []
+    for path in sorted(folder.glob("????-??-??.json")):
+        entry = json.loads(path.read_text(encoding="utf-8"))
+        if not path.stem == entry["day"] == entry["forecast"]["day"]:
+            raise LedgerError(f"{path.name}: the file, the entry and the forecast name different days")
+        found.append(entry)
+    return found
 
 
 def seal(folder: Path, forecast: dict, record: dict) -> dict | None:
@@ -40,8 +48,6 @@ def seal(folder: Path, forecast: dict, record: dict) -> dict | None:
     past = verify(folder)
     if any(entry["day"] == forecast["day"] for entry in past):
         return None
-    if past and past[-1]["day"] > forecast["day"]:
-        raise LedgerError(f"cannot seal {forecast['day']} after {past[-1]['day']}")
     entry = {
         "day": forecast["day"],
         "previous": past[-1]["hash"] if past else START,
@@ -49,24 +55,38 @@ def seal(folder: Path, forecast: dict, record: dict) -> dict | None:
         "forecast": forecast,
     }
     entry["hash"] = fingerprint(entry)
-    with (folder / f"{forecast['day']}.json").open("x", encoding="utf-8") as file:  # never overwrites
+    chain([*past, entry])  # an entry that would not verify is never written
+    with tempfile.NamedTemporaryFile("w", dir=folder, suffix=".part", delete=False, encoding="utf-8") as file:
         file.write(json.dumps(entry, ensure_ascii=False, allow_nan=False, indent=1) + "\n")
+    part = Path(file.name)
+    try:
+        os.link(part, folder / f"{forecast['day']}.json")  # appears whole or not at all, and never overwrites
+    except FileExistsError:
+        return None
+    finally:
+        part.unlink()
     return entry
 
 
 def verify(folder: Path) -> list[dict]:
     """Recompute every hash and link, and check nothing was sealed after its game began."""
-    previous, seen = START, entries(folder) if folder.exists() else []
+    return chain(entries(folder) if folder.exists() else [])
+
+
+def chain(seen: list[dict]) -> list[dict]:
+    previous, clock, last = START, "", ""
     for entry in seen:
         day = entry["day"]
         if entry["previous"] != previous:
             raise LedgerError(f"{day}: does not follow the entry before it")
         if fingerprint(entry) != entry["hash"]:
             raise LedgerError(f"{day}: changed after it was sealed")
+        if day <= last or (clock and when(entry["sealed_at"]) <= when(clock)):
+            raise LedgerError(f"{day}: out of order with the entry before it")
         late = [
             s["star"] for s in entry["forecast"]["sheets"] if when(s["tip_utc"]) <= when(entry["sealed_at"])
         ]
         if late:
             raise LedgerError(f"{day}: sealed after tip-off for {late[0]}")
-        previous = entry["hash"]
+        previous, clock, last = entry["hash"], entry["sealed_at"], day
     return seen

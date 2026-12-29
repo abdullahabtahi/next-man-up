@@ -20,7 +20,6 @@ def grade_sheet(sheet: dict, box: pd.DataFrame) -> dict | None:
     known = [p for p in sheet["players"] if p["c"] is not None]
     hits = {p["id"]: actual[p["id"]] - p["exact"] >= RISE for p in known}
     order = sorted(known, key=lambda p: -p["c"])
-    top = max(minutes, key=lambda m: _load(box, m))
     ball = next((p["id"] for p in known if p["ball"]), None)
     return {
         "id": sheet["id"],
@@ -33,7 +32,7 @@ def grade_sheet(sheet: dict, box: pd.DataFrame) -> dict | None:
         "random_three": round(random_three(len(known), sum(hits.values())), 4),
         "said": round(sum(p["c"] for p in known), 4),
         "happened": sum(hits.values()),
-        "ball": None if ball is None else _load(box, ball) >= _load(box, top),
+        "ball": None if not minutes.get(ball) else _load(box, ball) >= float(box.load.max()),
     }
 
 
@@ -43,20 +42,22 @@ def _load(box: pd.DataFrame, man: int) -> float:
 
 
 def scorecard(entries: list[dict], logs: pd.DataFrame) -> dict:
-    grades, waiting = {}, 0
+    """Logs hold complete box scores only. A game played on another day is void: its news had changed."""
+    grades, waiting, moved = {}, 0, 0
     boxes = {key: box for key, box in logs.groupby(["game", "team_code"])}
     empty = logs.iloc[:0]
     for entry in entries:
         for sheet in entry["forecast"]["sheets"]:
-            grade = grade_sheet(sheet, boxes.get((sheet["game"], sheet["ab"]), empty))
+            box = boxes.get((sheet["game"], sheet["ab"]), empty)
+            if len(box) and box.day.iloc[0] != entry["day"]:
+                moved += 1
+                continue
+            grade = grade_sheet(sheet, box)
             if grade is None:
                 waiting += 1
             else:
-                grades[sheet["id"]] = {
-                    **grade,
-                    "day": entry["day"],
-                    "night": f"{sheet['game']}-{sheet['ab']}",
-                }
+                night = f"{sheet['game']}-{sheet['ab']}"
+                grades[f"{entry['day']}/{sheet['id']}"] = {**grade, "day": entry["day"], "night": night}
     sat = [g for g in grades.values() if g["sat"]]
     balls = [g["ball"] for g in sat if g["ball"] is not None]
     mean = lambda key: round(float(np.mean([g[key] for g in sat])), 3) if sat else None  # noqa: E731
@@ -64,6 +65,7 @@ def scorecard(entries: list[dict], logs: pd.DataFrame) -> dict:
         "days": len(entries),
         "sheets": sum(len(e["forecast"]["sheets"]) for e in entries),
         "waiting": waiting,
+        "moved": moved,
         "he_played": sum(not g["sat"] for g in grades.values()),
         "graded": len(sat),
         "team_nights": len({g["night"] for g in sat}),
@@ -84,7 +86,7 @@ def finished(entries: list[dict], card: dict) -> list[dict]:
     done = []
     for entry in reversed(entries):
         for sheet in entry["forecast"]["sheets"]:
-            grade = card["grades"].get(sheet["id"])
+            grade = card["grades"].get(f"{entry['day']}/{sheet['id']}")
             if not grade or not grade["sat"]:
                 continue
             actual = {n["id"]: n["actual"] for n in grade["names"]}

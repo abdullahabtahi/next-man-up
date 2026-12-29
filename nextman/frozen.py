@@ -63,7 +63,7 @@ def _chased(job: tuple[Path, int, pd.DataFrame]) -> pd.DataFrame:
     return chased(load_season(job[0], job[1]), job[2])
 
 
-def evidence(tested: pd.DataFrame, balls: pd.DataFrame, crossed: pd.DataFrame) -> dict:
+def evidence(tested: pd.DataFrame, balls: pd.DataFrame, crossed: pd.DataFrame, years: list[int]) -> dict:
     """Every number the site quotes comes from here, measured the way the live job works."""
     new = tested.groupby(model.NIGHT).new_regular.first()
     outs = tested.merge(
@@ -74,11 +74,11 @@ def evidence(tested: pd.DataFrame, balls: pd.DataFrame, crossed: pd.DataFrame) -
         .reset_index(),
         on=["game", "team"],
     )
-    recent = balls[balls.season.isin(TEST)]
+    recent = balls[balls.season.isin(years)]
     return {
         "measured": "as known at midnight ET, 2023-24 to 2025-26, forecast only from earlier seasons",
         "all": model.report(tested),
-        "by_season": {str(y): model.report(tested[tested.season == y]) for y in TEST},
+        "by_season": {str(y): model.report(tested[tested.season == y]) for y in years},
         "one_regular_out": model.report(outs[outs.regulars_out == 1]),
         "two_or_more_out": model.report(outs[outs.regulars_out > 1]),
         "ball": {
@@ -88,7 +88,7 @@ def evidence(tested: pd.DataFrame, balls: pd.DataFrame, crossed: pd.DataFrame) -
             "right_when_he_played": round(float(recent.right[recent.played].mean()), 3),
         },
         "crossed_out": {
-            "names": len(crossed),
+            "names_who_played": len(crossed),
             "past_games_said": round(float(crossed.past.mean()), 1),
             "we_said": round(float(crossed.forecast.mean()), 1),
             "he_played": round(float(crossed.actual.mean()), 1),
@@ -114,7 +114,7 @@ def freeze(folder: Path, data: Path = DATA) -> dict:
     keep = [*model.NIGHT, "season", "date", "player", "actual", *FEATURES]
     training[keep].to_parquet(data / "training.parquet", index=False, compression="zstd")
     pd.concat([p[1] for p in parts], ignore_index=True).to_parquet(data / "habits.parquet", index=False)
-    found = evidence(tested, pd.concat([p[2] for p in parts], ignore_index=True), crossed)
+    found = evidence(tested, pd.concat([p[2] for p in parts], ignore_index=True), crossed, TEST)
     (data / "evidence.json").write_text(json.dumps(found, indent=1) + "\n")
     return found
 

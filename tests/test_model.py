@@ -42,3 +42,12 @@ def test_random_three():
     assert model.random_three(10, 0) == 0
     assert model.random_three(4, 2) == 1
     assert model.random_three(5, 1) == pytest.approx(0.6)
+
+
+def test_minutes_learn_only_from_men_who_played(frames):
+    absent = frames[2024].assign(actual=0.0, usual=20.0)
+    both = pd.concat([frames[2024], absent], ignore_index=True)
+    x = frames[2025][FEATURES].to_numpy(float)
+    np.testing.assert_array_equal(
+        model.train(both).predict(x).minutes, model.train(frames[2024]).predict(x).minutes
+    )

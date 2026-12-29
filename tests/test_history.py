@@ -53,10 +53,3 @@ def broken(folder, tmp_path, kind, change):
 def test_bad_data_stops_the_build(folder, tmp_path, kind, change, words):
     with pytest.raises(contracts.ContractError, match=words):
         load_season(broken(folder, tmp_path, kind, change), 2025)
-
-
-def test_a_stale_report_stops_the_build(season):
-    last = season.reports["at"].max().normalize()
-    contracts.check_fresh(season.reports, last)
-    with pytest.raises(contracts.ContractError, match="older than midnight"):
-        contracts.check_fresh(season.reports, last + pd.Timedelta(days=1))

@@ -43,10 +43,3 @@ def check_season(year: int, schedule: pd.DataFrame, logs: pd.DataFrame, reports:
         problems.append("a tip-off time could not be read")
     if problems:
         raise ContractError(f"{year}: " + "; ".join(problems))
-
-
-def check_fresh(reports: pd.DataFrame, slate: pd.Timestamp) -> None:
-    """Tonight's sheet needs the midnight report of the day itself."""
-    latest = reports["at"].max()
-    if pd.isna(latest) or latest < slate.normalize():
-        raise ContractError(f"latest injury report is {latest}, older than midnight ET on {slate:%Y-%m-%d}")

@@ -4,16 +4,22 @@
 
 An assistant coach hears that tonight's opponent has lost its star. He has minutes to brief his staff. Next Man Up shows him one thing: the names, sized by how likely each man is to play a lot more.
 
-![Three screens: the answer, the detail behind one name, and what really happened](design/shots/names-restored.png)
+![Three screens: the answer, the detail behind one name, and what really happened](design/shots/live.png)
 
 - **Bigger name:** better chance of 5+ extra minutes tonight.
 - **Crossed out:** past games oversell him.
 - **Orange ball:** the man left who usually runs the offense.
 - **What happened?** The lights go out, and only the men who came through light up. Our misses are shown the same way.
 
+## See it in a minute
+
+1. Open the site and choose **Example night** near the bottom: Jalen Brunson is out, and the Knicks' names appear by size.
+2. Tap a name for his minutes, or **back him** to put your own pick beside ours.
+3. Tap **What happened?** Then try **Our worst miss**, because a tool you can trust shows those too.
+
 ## The finding
 
-Most tools answer this with a "with or without" split: how a teammate did in past games the star missed. **When those games promise 9 extra minutes, he gets 4.** We checked 1,380 cases since 2023-24.
+Many tools answer this with a "with or without" split: how a teammate did in past games the star missed. **When those games promise 9 extra minutes, he gets 4.** We checked 1,380 cases since 2023-24.
 
 ## How good is it?
 
@@ -30,6 +36,8 @@ The sizes are honest on average: names we give 48% come through 51% of the time,
 
 - With one regular out, names come through a little less than they look (up to 6 points). With two or more out at once, more than they look (up to 13 points).
 - A typical minutes forecast misses by 5.2 minutes. The plain ten-game average misses by 5.8.
+- The ball goes to the right man 59% of the time, or 75% when he plays: at midnight we cannot know who else will sit.
+- More than 4 in 10 regulars who end up missing are only ruled out after midnight, so a sheet can still list a man who is ruled out later.
 - It forecasts minutes, not matchups.
 - No coach has tested it yet.
 

@@ -32,6 +32,11 @@ class TeamSeason:
     load: np.ndarray  # shots + 0.44 free throws + turnovers + assists
 
 
+def plays(shots: pd.Series, free_throws: pd.Series, turnovers: pd.Series, assists: pd.Series) -> pd.Series:
+    """Plays a man ends or creates. Decides who has the ball."""
+    return shots + 0.44 * free_throws + turnovers + assists
+
+
 def tip_times(date: pd.Series, clock: pd.Series) -> pd.Series:
     """The report writes 07:30 (ET) without am or pm. Noon is noon; 11:00 is an 11pm tip out west."""
     parts = clock.str.extract(r"(\d+):(\d+)").astype(float)
@@ -68,7 +73,7 @@ def load_season(folder: Path, year: int) -> Season:
             "player": raw.player_id.astype(int),
             "name": raw.player_name,
             "min": pd.to_numeric(raw["min"]).fillna(0.0),
-            "load": raw.fga + 0.44 * raw.fta + raw.tov + raw.ast,
+            "load": plays(raw.fga, raw.fta, raw.tov, raw.ast),
             "shots": raw.fga,
             "threes": raw.fg3a,
             "made3": raw.fg3m,

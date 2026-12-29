@@ -6,12 +6,15 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from nextman import contracts
-from nextman.history import Season, load_rosters
+from nextman.history import Season, load_rosters, plays
 from nextman.sources import daily_path
+
+FULL = 230  # a team plays 240 minutes; the least ever recorded after rounding is 232
+NEEDED = {"GAME_ID", "GAME_DATE", "TEAM_ID", "TEAM_ABBREVIATION", "PLAYER_ID", "PLAYER_NAME", "MIN", "FGA",
+          "FTA", "FG3A", "FG3M", "TOV", "AST", "REB"}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -21,6 +24,7 @@ class Slate:
     games: pd.DataFrame  # game, home, away, home_code, away_code, tip_utc, tip_et, postponed
     names: dict[int, str]
     teams: dict[int, int]  # player -> the team he is on today
+    unreported: frozenset[int]  # teams whose injury report was not in at midnight
     warnings: tuple[str, ...]
 
 
@@ -37,6 +41,24 @@ def plain(name: str) -> str:
     """Cenac Jr., Christopher and Cenac, Christopher are the same man."""
     text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z,]", "", re.sub(r"\b(jr|sr|ii|iii|iv|v)\b\.?", "", text))
+
+
+def match(name: str, team: list[tuple[str, int]]) -> int | None:
+    """Find a man on his team's list, allowing for swapped order (Yang, Hansen) and short names (Chris)."""
+    wanted = plain(name)
+    for listed, player in team:
+        if plain(listed) == wanted:
+            return player
+    last, _, first = wanted.partition(",")
+    close = []
+    for listed, player in team:
+        family, _, given = plain(listed).partition(",")
+        short = min(len(first), len(given))
+        if (family, given) == (first, last) or (
+            family == last and short >= 3 and first[:short] == given[:short]
+        ):
+            close.append(player)
+    return close[0] if len(close) == 1 else None
 
 
 def _games(payload: dict) -> pd.DataFrame:
@@ -64,9 +86,7 @@ def _games(payload: dict) -> pd.DataFrame:
 
 def _logs(payload: dict, schedule: pd.DataFrame) -> pd.DataFrame:
     raw = _table(payload)
-    contracts.check_columns(
-        "daily logs", raw, {"GAME_ID", "TEAM_ID", "PLAYER_ID", "PLAYER_NAME", "MIN", "FGA"}
-    )
+    contracts.check_columns("daily logs", raw, NEEDED)
     if raw.duplicated(["GAME_ID", "TEAM_ID", "PLAYER_ID"]).any():
         raise contracts.ContractError("daily logs: a player appears twice in one box score")
     logs = pd.DataFrame(
@@ -76,7 +96,7 @@ def _logs(payload: dict, schedule: pd.DataFrame) -> pd.DataFrame:
             "player": raw.PLAYER_ID.astype(int),
             "name": raw.PLAYER_NAME,
             "min": pd.to_numeric(raw.MIN).fillna(0.0),
-            "load": raw.FGA + 0.44 * raw.FTA + raw.TOV + raw.AST,
+            "load": plays(raw.FGA, raw.FTA, raw.TOV, raw.AST),
             "shots": raw.FGA,
             "threes": raw.FG3A,
             "made3": raw.FG3M,
@@ -89,49 +109,92 @@ def _logs(payload: dict, schedule: pd.DataFrame) -> pd.DataFrame:
     return logs.merge(schedule[["game", "team", "date"]], on=["game", "team"])
 
 
-def _reports(payload: dict, games: pd.DataFrame, players: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+EMPTY = pd.DataFrame(columns=["game", "team", "player", "at", "tip", "status"]).astype(
+    {"at": "datetime64[us]", "tip": "datetime64[us]", "player": int, "team": int, "game": str}
+)
+
+
+def _reports(
+    payload: dict, games: pd.DataFrame, players: pd.DataFrame
+) -> tuple[pd.DataFrame, set[int], list[str]]:
+    """Reports up to midnight, the teams that had not filed by then, and names we could not place."""
+    if games.empty:
+        return EMPTY, set(), []
+    day = games.day.iloc[0]
     rows = pd.DataFrame([row for slot in payload["slots"] for row in slot["rows"]])
     if rows.empty:
-        raise contracts.ContractError("the injury report has no rows yet")
-    rows = rows.dropna(subset=["player_name", "current_status"])
-    if unknown := set(rows.current_status) - contracts.STATUSES:
-        raise contracts.ContractError(f"unknown injury status {sorted(unknown)}")
+        raise contracts.ContractError("the injury report has no rows")
+    rows["at"] = pd.to_datetime(rows.report_datetime)
+    rows = rows[(pd.to_datetime(rows.game_date) == day) & (rows["at"] <= day + pd.Timedelta(minutes=30))]
+    if rows.empty or rows["at"].max() < day:
+        raise contracts.ContractError(f"no midnight injury report for {day:%Y-%m-%d}")
     sides = pd.concat(
-        games.rename(columns={side: "team"})[["game", "team", "tip_et", "day"]].assign(
-            team_name=games[f"{side}_name"]
+        pd.DataFrame(
+            {"team_name": games[f"{side}_name"], "game": games.game, "id": games[side], "tip": games.tip_et}
         )
         for side in ("home", "away")
     )
-    rows["day"] = pd.to_datetime(rows.game_date)
-    rows = rows.merge(sides, left_on=["day", "team"], right_on=["day", "team_name"], suffixes=("_raw", ""))
-    current = players[players.TEAM_ID != 0]
-    listed = zip(current.DISPLAY_LAST_COMMA_FIRST, current.TEAM_ID, current.PERSON_ID, strict=True)
-    known = {(plain(name), int(team)): int(player) for name, team, player in listed}
-    rows["player"] = [known.get((plain(n), int(t))) for n, t in zip(rows.player_name, rows.team, strict=True)]
+    if strangers := set(rows.team) - set(sides.team_name):
+        raise contracts.ContractError(f"the report names teams not on the schedule: {sorted(strangers)}")
+    rows = rows.merge(sides, left_on="team", right_on="team_name", suffixes=("_raw", ""))
+    rows = rows.dropna(subset=["player_name", "current_status"])
+    unreported = {int(t) for t in sides["id"]} - {int(t) for t in rows["id"]}
+    if unknown := set(rows.current_status) - contracts.STATUSES:
+        raise contracts.ContractError(f"unknown injury status {sorted(unknown)}")
+    lists = {
+        int(team): list(zip(group.DISPLAY_LAST_COMMA_FIRST, group.PERSON_ID.astype(int), strict=True))
+        for team, group in players[players.TEAM_ID != 0].groupby("TEAM_ID")
+    }
+    found = [
+        match(name, lists.get(int(team), [])) for name, team in zip(rows.player_name, rows["id"], strict=True)
+    ]
+    rows = rows.assign(player=found)
     lost = rows[rows.player.isna()].drop_duplicates(["player_name", "team_name"])
-    warnings = [f"{r.player_name} ({r.team_name}, {r.current_status}) is not in the player list" for r in
-                lost.itertuples()]  # fmt: skip
+    warnings = [
+        f"{r.player_name} ({r.team_name}, {r.current_status}) is not in the player list"
+        for r in lost.itertuples()
+    ]
     rows = rows.dropna(subset=["player"])
     tidy = pd.DataFrame(
         {
             "game": rows.game,
-            "team": rows.team.astype(int),
+            "team": rows["id"].astype(int),
             "player": rows.player.astype(int),
-            "at": pd.to_datetime(rows.report_datetime),
-            "tip": rows.tip_et,
+            "at": rows["at"],
+            "tip": rows.tip,
             "status": rows.current_status,
         }
     )
-    return tidy.sort_values("at", kind="stable", ignore_index=True), warnings
+    return tidy.sort_values("at", kind="stable", ignore_index=True), unreported, warnings
 
 
 def load_slate(folder: Path, year: int, day: str) -> Slate:
+    """Read one day. Anything unexpected in the files is a broken promise, not a crash."""
+    try:
+        return _load_slate(folder, year, day)
+    except contracts.ContractError:
+        raise
+    except (KeyError, TypeError, AttributeError, ValueError, IndexError) as error:
+        raise contracts.ContractError(f"today's files have a new shape: {error!r}") from error
+
+
+def _load_slate(folder: Path, year: int, day: str) -> Slate:
     read = {kind: _read(folder, kind, year, day) for kind in ("report", "logs", "schedule", "players")}
     games, players = _games(read["schedule"]), _table(read["players"])
+    if games.game.duplicated().any():
+        raise contracts.ContractError("the schedule lists a game twice")
+    played = set(_table(read["logs"]).GAME_ID.astype(str))
+    calendar = games[~games.postponed | games.game.isin(played)]  # a postponed game never happened that day
     sides = [("home", "away", 1), ("away", "home", 0)]
     schedule = pd.concat(
         pd.DataFrame(
-            {"game": games.game, "date": games.day, "team": games[us], "opponent": games[them], "home": h}
+            {
+                "game": calendar.game,
+                "date": calendar.day,
+                "team": calendar[us],
+                "opponent": calendar[them],
+                "home": h,
+            }
         )
         for us, them, h in sides
     ).sort_values(["team", "date"], ignore_index=True)
@@ -139,32 +202,45 @@ def load_slate(folder: Path, year: int, day: str) -> Slate:
     when = pd.Timestamp(day)
     logs = _logs(read["logs"], schedule)
     tonight = games[games.day == when].reset_index(drop=True)
-    reports, warnings = _reports(read["report"], tonight, players)
+    reports, unreported, warnings = _reports(read["report"], tonight, players)
     season = Season(year, schedule, logs[logs.date < when], reports, load_rosters(folder, year),
                     tonight.set_index("game").tip_et)  # fmt: skip
     names = {**dict(zip(players.PERSON_ID, players.DISPLAY_FIRST_LAST, strict=True)),
              **dict(zip(logs.player, logs.name, strict=True))}  # fmt: skip
     teams = {int(p): int(t) for p, t in zip(players.PERSON_ID, players.TEAM_ID, strict=True) if t}
-    return Slate(when, season, tonight, {int(k): v for k, v in names.items()}, teams, tuple(warnings))
+    return Slate(
+        when,
+        season,
+        tonight,
+        {int(k): v for k, v in names.items()},
+        teams,
+        frozenset(unreported),
+        tuple(warnings),
+    )
 
 
 def waiting_for_box_score(slate: Slate, team: int) -> bool:
-    """True if a game this team has already played is missing from the logs."""
+    """True if a game this team has already played is missing, or only partly in."""
     before = slate.season.schedule
     before = before[(before.team == team) & (before.date < slate.day)]
-    played = set(slate.season.logs.game[slate.season.logs.team == team])
-    return bool(np.any([game not in played for game in before.game]))
+    logs = slate.season.logs[slate.season.logs.team == team]
+    minutes = logs.groupby("game")["min"].sum()
+    return bool((minutes.reindex(before.game).fillna(0) < FULL).any())
 
 
 def box_scores(folder: Path, year: int) -> pd.DataFrame:
-    """Every box score so far, with the team code used on the sheets."""
+    """Every complete box score of a season, with the team code used on the sheets."""
     raw = _table(_read(folder, "logs", year, ""))
-    return pd.DataFrame(
+    contracts.check_columns("daily logs", raw, NEEDED)
+    box = pd.DataFrame(
         {
             "game": raw.GAME_ID.astype(str),
+            "day": raw.GAME_DATE.astype(str).str[:10],
             "team_code": raw.TEAM_ABBREVIATION,
             "player": raw.PLAYER_ID.astype(int),
             "min": pd.to_numeric(raw.MIN).fillna(0.0),
-            "load": raw.FGA + 0.44 * raw.FTA + raw.TOV + raw.AST,
+            "load": plays(raw.FGA, raw.FTA, raw.TOV, raw.AST),
         }
     )
+    full = box.groupby(["game", "team_code"])["min"].transform("sum") >= FULL
+    return box[full]
