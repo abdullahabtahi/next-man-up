@@ -197,6 +197,7 @@ def test_last_seasons_sheets_are_still_graded_after_the_summer(offline, monkeypa
 def test_scoring_before_a_season_starts_is_not_an_error(offline, monkeypatch):
     monkeypatch.setattr(sources, "fetch_daily", lambda *a, **k: (_ for _ in ()).throw(sources.NotYet("soon")))
     assert run.main(["score", "--day", "2025-10-01"]) == 0
+    assert (offline / "site" / "score.json").exists()  # in the scratch folder, never the real site
 
 
 def test_ball_calls_are_right_only_when_he_led_his_team(season, monkeypatch):

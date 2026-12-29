@@ -126,14 +126,14 @@ def main(argv: list[str] | None = None) -> int:
             write(SITE / "replays.json", replays.build(CACHE))
             say(f"{found['all']['sheets']} past sheets, worst gap {found['all']['worst_gap']}")
         elif args.job == "build":
-            build(day)
+            build(day, LEDGER)
         elif args.job == "score":
             for year in {season_of(day), *(season_of(entry["day"]) for entry in ledger.verify(LEDGER))}:
                 try:
                     sources.fetch_daily(CACHE, year, day, kinds=("logs",))
                 except sources.NotYet:
                     say(f"no box scores for {year} yet")  # normal before a season starts
-            publish(day)
+            publish(day, LEDGER, SITE)
         else:
             say(f"{len(ledger.verify(LEDGER))} sealed days, chain intact")
     except sources.NotYet as wait:
