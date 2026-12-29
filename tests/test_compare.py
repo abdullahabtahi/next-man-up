@@ -29,10 +29,7 @@ def test_a_riser_who_is_not_on_the_list_is_noticed(season, tested):
     game, team = whole.game[0], whole.team[0]
     side = next(t for t in team_seasons(season) if t.team == team)
     i = list(side.games).index(game)
-    window = side.minutes[i - 10 : i]
-    gain = np.where(
-        side.minutes[i] > 0, side.minutes[i] - window.sum(0) / np.maximum((window > 0).sum(0), 1), -99
-    )
+    gain = compare.jumps(side.minutes, i)
     top = side.players[gain.argmax()]
     without_him = tested[(tested.player != top)]
     assert not compare.unlisted(season, without_him).biggest_listed[0]
@@ -51,5 +48,20 @@ def test_each_method_is_judged_on_its_own_three_names():
         [{"game": "g", "team": 1, "star": 9, "date": "d", "chance": c, "over_usual": p, "over_with_star": p,
           "usual": float(u), "actual": u + gain} for c, p, u, gain in men])  # fmt: skip
     caught = compare.picks(sheet).iloc[0]
-    assert (caught.ours, caught.past_games, caught.least_used) == (True, False, False)
+    assert (caught.ours, caught.past_games, caught.least_used) == (1, 0, 0)
     assert compare.edge(compare.picks(sheet), "past_games") == [1.0, 1.0, 1.0]
+
+
+def test_ties_are_settled_by_the_average_of_many_draws_not_one_lucky_draw():
+    hit = np.array([True, False, False, False])
+    chance = compare.caught(np.zeros(4), hit, np.random.default_rng(3))
+    assert chance == pytest.approx(0.75, abs=0.1)
+    assert 0 < chance < 1
+    assert compare.caught(np.array([9.0, 0, 0, 0]), hit, np.random.default_rng(3)) == 1
+
+
+def test_a_man_back_from_injury_is_returning_not_jumping():
+    minutes = np.array([[20.0, 30.0, 0.0]] * 10 + [[27.0, 30.0, 33.0]])
+    nobody = np.zeros(3, bool)
+    assert compare.surprise(minutes, 10, nobody) == (0, 7)  # man 2 played 33, but had no recent game
+    assert compare.surprise(minutes, 10, np.array([True, False, False])) is None

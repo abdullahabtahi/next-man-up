@@ -252,19 +252,29 @@
  "sheets_with_a_new_absence": 2285,
  "three_names": {
   "ours": 0.78074,
-  "past_games": 0.6849,
-  "least_used": 0.71991,
+  "past_games": 0.68651,
+  "least_used": 0.7197,
   "lead_over_past_games": [
-   0.096,
+   0.094,
    0.075,
-   0.117
+   0.115
   ],
   "lead_over_least_used": [
    0.061,
    0.042,
-   0.079
+   0.08
   ],
-  "biggest_riser_was_listed": 0.60569,
-  "someone_unlisted_came_through": 0.63501
+  "one_regular_out": {
+   "ours": 0.72508,
+   "past_games": 0.64228,
+   "least_used": 0.65185,
+   "lead_over_least_used": [
+    0.073,
+    0.053,
+    0.093
+   ]
+  },
+  "biggest_riser_was_listed": 0.68796,
+  "someone_unlisted_came_through": 0.56105
  }
 }

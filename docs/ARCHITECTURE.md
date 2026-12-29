@@ -13,7 +13,7 @@ The coach hears that a star is out before any public feed does. So we do not cha
 |---|---|---|
 | Which data arrives in time? | The project's tidy files often land after tip-off: about one game in five would be missed. Its raw store landed by 8:26am ET on all 59 days checked in its commit log on December 29 | Read the [raw store](https://github.com/sportsdataverse/hoopR-nba-stats-raw) |
 | Can we read the NBA's own report? | A plain request works, but NBA.com's [terms](https://www.nba.com/termsofuse) restrict republishing its content, and the common tool disguises itself as a browser | Not used |
-| Are midnight forecasts honest? | Yes on average: worst fifth 3 points off. Three biggest names catch a riser 78% v 61% at random, over 2,285 absences | Build on midnight data |
+| Are midnight forecasts honest? | Yes on average: worst fifth 3 points off. Three biggest names catch a riser 78% v 60% at random, 69% for past games and 72% for the three who usually play least, over 2,285 absences | Build on midnight data |
 | Is it enough to prepare listed players? | **No.** Only 54% to 58% of newly missing regulars were on the midnight report at all (needed 60%), and 25% were already ruled out | Prepare every regular: 25+ usual minutes, played the last game |
 | Does "has the ball" survive at midnight? | 59% if every call counts, because the man named is sometimes ruled out later. **75% when he plays** | Kept, and the page says "when he plays" |
 
