@@ -11,44 +11,57 @@ The coach hears that a star is out before any public feed does. So we do not cha
 
 | Question | Finding | Decision |
 |---|---|---|
-| How fresh is the public data? | `sportsdataverse-data` refreshed once on December 28, at 12:33pm ET, with injury reports only up to midnight ET | One daily build, no polling |
-| Can we read the NBA's own report? | A plain request works, but NBA.com's [terms](https://www.nba.com/termsofuse) restrict republishing its content, and the common tool disguises itself as a browser to get past blocks | Not used |
-| Are midnight forecasts still honest? (`asof.py`) | Yes. Worst fifth 3.6 points off (limit 5). Three biggest names catch a riser 78% v 61% at random, over 2,283 sheets | Build on midnight data |
-| Is it enough to prepare listed players? | **No.** Only 54% to 58% of newly missing stars were on the midnight report (needed 60%) | Prepare every regular, listed or not |
+| Which data arrives in time? | The project's tidy files often land after tip-off: about one game in five would be missed. Its raw store landed by 8:26am ET on all 59 days checked | Read the [raw store](https://github.com/sportsdataverse/hoopR-nba-stats-raw) |
+| Can we read the NBA's own report? | A plain request works, but NBA.com's [terms](https://www.nba.com/termsofuse) restrict republishing its content, and the common tool disguises itself as a browser | Not used |
+| Are midnight forecasts honest? | Yes on average: worst fifth 3 points off. Three biggest names catch a riser 78% v 61% at random, over 2,285 absences | Build on midnight data |
+| Is it enough to prepare listed players? | **No.** Only 54% to 58% of newly missing regulars were on the midnight report (needed 60%) | Prepare every regular: 25+ usual minutes, played the last game |
+| Does "has the ball" survive at midnight? | 59% if every call counts, because the man named is sometimes ruled out later. **75% when he plays** | Kept, and the page says "when he plays" |
 
 ## Flow
 
 ```mermaid
 flowchart LR
-  A[Public dataset<br/>once a day] --> B[Fetch<br/>retry, checksum]
+  A[Raw public data<br/>about 8:15am ET] --> B[Fetch<br/>retry, checksum]
   B --> C{Contracts<br/>shape, range, freshness}
-  C -- fail --> X[Stop. Site keeps the<br/>last good sheet and its date]
-  C -- pass --> D[Features<br/>as known at midnight]
-  D --> E[Train on past seasons<br/>and forecast]
-  E --> F{Gates<br/>calibration, sanity}
-  F -- fail --> X
-  F -- pass --> G[Seal<br/>hash chain + signed proof]
-  G --> H[Static site]
-  A -. next day .-> S[Grade sealed forecasts] --> H
+  C -- not there yet --> W[Try again in 30 minutes]
+  C -- broken --> X[Stop. Site keeps the<br/>last good sheets and their date]
+  C -- fine --> D[Features<br/>as known at midnight]
+  F[(Frozen table<br/>past seasons)] --> E
+  D --> E[Forecast<br/>one sheet per regular]
+  E --> G{Sanity checks}
+  G -- strange --> X
+  G -- fine --> H[Seal<br/>hash chain + signature]
+  H --> I[Static site]
+  H -. next day .-> S[Grade against<br/>the box score] --> I
 ```
 
 ## Components
 
 | Part | Job | Why this way |
 |---|---|---|
-| `nextman/sources.py` | Download four files, retry, record checksum and time | Every run can be traced to exact inputs |
-| `nextman/contracts.py` | Check columns, ranges, duplicates, freshness | Bad data stops the build, never reaches a coach |
-| `nextman/features.py` | One function builds features for training **and** tonight | No gap between what was tested and what runs |
-| `nextman/model.py` | Chance of 5+ extra minutes, minutes, likely range | Same scikit-learn models as the evidence. Trained in seconds each run from seasons before this one, so there is no model file to go stale |
-| `nextman/marks.py` | Don't chase, has the ball, what he does, when a team decides | Rules from the tested evidence |
-| `nextman/ledger.py` | Append-only record; each entry holds the hash of the one before | Changing an old forecast breaks the chain |
-| `nextman/score.py` | Next day, grade every sheet whose man really sat | Misses are published automatically |
+| `sources.py` | Download, retry, checksum. A broken download never replaces a good file | Every run can be traced to exact inputs |
+| `contracts.py`, `live.py` | Check and read today's files. Real tip times in UTC | Bad data stops the build. A name that cannot be matched is reported, never dropped quietly |
+| `features.py` | One function builds features for training **and** tonight | It matched the research code on 7,847 of 7,847 rows of a real season |
+| `frozen.py`, `data/` | Past seasons and the measured evidence, frozen in the repository | No upstream change can move the model or the numbers |
+| `model.py` | Chance of 5+ extra minutes, minutes, likely range | Small scikit-learn models, trained in seconds on each run. Deep learning was not justified by 33,000 rows |
+| `marks.py`, `habits.py` | Don't chase, has the ball, what he does, when a team decides | Simple rules, each tested |
+| `tonight.py` | A sheet for every regular, and a reason for every game without one | |
+| `ledger.py` | Append-only record; each entry holds the hash of the one before | |
+| `score.py` | Grade every sheet whose man really sat | The rule is sealed with the forecast |
 | `site/` | Plain HTML, CSS, JS reading JSON | Nothing to run, nothing to break on judging day |
-| `.github/workflows/` | Tests on every change; daily build and deploy | Free for public repositories |
 
-## Proof that forecasts came first
+## Proof that forecasts came first, and its limits
 
-Each day's file is hashed together with the previous day's hash, then GitHub's [artifact attestation](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) signs it. Anyone can check that this repository's own workflow produced that file, unchanged, at that time. A sheet is only sealed if the build finishes before tip-off. Attestation needs a public repository, so until launch only the hash chain is active.
+Each day's entry holds the forecasts, the checksum of every input, the code version, the grading rule and the hash of the previous day. Once the repository is public, GitHub [signs each entry](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) to show this repository's own workflow made it.
+
+- Before launch the chain proves nothing to outsiders: whoever holds the files could rebuild it.
+- After launch, changing or removing a day is visible to anyone who kept a later hash or checks the signature.
+- A missing latest day cannot be detected from the chain alone.
+- The signature's time comes from a public log whose operators do not claim it is independently verifiable. We say "signed", not "proven to the minute".
+
+## Grading
+
+A sheet counts only if its man played 0 minutes. About 8% of sheets will ever count, some 4 or 5 a day, and sheets from the same team night are not independent. So the scorecard shows how many were graded beside every rate, always next to a random pick, and makes no claim below 100.
 
 ## Free hosting, compared
 
@@ -58,7 +71,7 @@ Each day's file is hashed together with the previous day's hash, then GitHub's [
 | Cloudflare Pages + Workers | Good fallback. A second account and a token to manage |
 | AWS (S3, Lambda, CloudFront) | Not needed. A new free account closes after six months or when credits run out |
 
-**Known limits.** GitHub schedules can start late or be dropped at busy times, so the job is tried three times a day, off the hour, and repeats are harmless: the first sealed forecast stands. Games that tip before the build get no sheet, and the page says so.
+**Known limits.** GitHub schedules can start late or be dropped at busy times, so the job is tried every 30 minutes from 8:17am to 6:47pm Eastern, and repeats are harmless: the first sealed forecast stands. Games that tip before the build get no sheet, and the page says so.
 
 ## Quality bar
 
@@ -72,11 +85,10 @@ Each day's file is hashed together with the previous day's hash, then GitHub's [
 | | Delivers | Passes when |
 |---|---|---|
 | **0** | This plan | A reviewer who did not write it finds no blocking flaw |
-| **1** | Data, contracts, features, models, tests | Matches the evidence on real nights; reviewer fails to find a leak |
-| **2** | Tonight's sheets, ledger, scorecard | A real slate builds from fresh data; tampering is caught; grading matches hand checks |
+| **1 and 2** | Data, features, models, tonight's sheets, ledger, scorecard, tests | Matches the evidence on real nights; an independent tester finds no leak, tampering is caught, grading matches hand checks |
 | **3** | Live site and workflows | A fresh reviewer uses it on phone and desktop, and QA finds no serious bug |
 
-Rule for all four: a serious finding is fixed and rechecked before the next milestone starts.
+Rule for all: a serious finding is fixed and rechecked before the next milestone starts.
 
 ## Risks
 
@@ -84,5 +96,6 @@ Rule for all four: a serious finding is fixed and rechecked before the next mile
 |---|---|
 | Dataset stops or changes shape | Contracts stop the build; the site keeps the last good sheet with its date; last season's replays always work |
 | Data terms | Only the CC BY 4.0 dataset is used, with credit, non-commercially. Its content still originates from the NBA, whose terms limit databases of regularly updated statistics. We publish forecasts and a few averages, not the data. The owner should read the terms before launch; this is not legal advice |
-| Two regulars out together | Sizes run small (says 61%, happens 68%). The page says so when it applies |
+| One or several regulars out | With one out, the biggest names come through a little less than they look. With two or more, clearly more: 63% where the size says 51%. The page says so, and a sheet warns when another regular is already out |
+| Teams change habits | "When does this team decide" passed on three past seasons. This season alone is too small to confirm it, so it is shown only for clear cases |
 | Few live results by January 5 | The scorecard shows its count and never borrows backtest numbers |
