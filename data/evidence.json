@@ -1,0 +1,253 @@
+{
+ "measured": "as known at midnight ET, 2023-24 to 2025-26, forecast only from earlier seasons",
+ "all": {
+  "sheets": 2285,
+  "names": 21466,
+  "fifths": [
+   [
+    0.098,
+    0.086,
+    4296
+   ],
+   [
+    0.191,
+    0.17,
+    4291
+   ],
+   [
+    0.274,
+    0.257,
+    4293
+   ],
+   [
+    0.35,
+    0.337,
+    4293
+   ],
+   [
+    0.48,
+    0.509,
+    4293
+   ]
+  ],
+  "worst_gap": 0.029,
+  "top_three": 0.781,
+  "random_three": 0.605,
+  "biggest_name": 0.479,
+  "random_name": 0.276,
+  "range_holds": 0.802,
+  "miss": 5.19,
+  "miss_usual": 5.82
+ },
+ "by_season": {
+  "2024": {
+   "sheets": 673,
+   "names": 6261,
+   "fifths": [
+    [
+     0.086,
+     0.09,
+     1253
+    ],
+    [
+     0.181,
+     0.183,
+     1252
+    ],
+    [
+     0.272,
+     0.283,
+     1252
+    ],
+    [
+     0.354,
+     0.34,
+     1252
+    ],
+    [
+     0.478,
+     0.463,
+     1252
+    ]
+   ],
+   "worst_gap": 0.015,
+   "top_three": 0.774,
+   "random_three": 0.612,
+   "biggest_name": 0.432,
+   "random_name": 0.274,
+   "range_holds": 0.779,
+   "miss": 5.41,
+   "miss_usual": 5.88
+  },
+  "2025": {
+   "sheets": 836,
+   "names": 7847,
+   "fifths": [
+    [
+     0.098,
+     0.082,
+     1578
+    ],
+    [
+     0.186,
+     0.163,
+     1561
+    ],
+    [
+     0.273,
+     0.257,
+     1570
+    ],
+    [
+     0.348,
+     0.359,
+     1568
+    ],
+    [
+     0.476,
+     0.562,
+     1570
+    ]
+   ],
+   "worst_gap": 0.085,
+   "top_three": 0.807,
+   "random_three": 0.618,
+   "biggest_name": 0.537,
+   "random_name": 0.289,
+   "range_holds": 0.799,
+   "miss": 5.19,
+   "miss_usual": 6.01
+  },
+  "2026": {
+   "sheets": 776,
+   "names": 7358,
+   "fifths": [
+    [
+     0.111,
+     0.079,
+     1472
+    ],
+    [
+     0.203,
+     0.171,
+     1471
+    ],
+    [
+     0.278,
+     0.235,
+     1472
+    ],
+    [
+     0.35,
+     0.313,
+     1471
+    ],
+    [
+     0.485,
+     0.494,
+     1472
+    ]
+   ],
+   "worst_gap": 0.043,
+   "top_three": 0.758,
+   "random_three": 0.584,
+   "biggest_name": 0.457,
+   "random_name": 0.264,
+   "range_holds": 0.826,
+   "miss": 5.0,
+   "miss_usual": 5.56
+  }
+ },
+ "one_regular_out": {
+  "sheets": 1495,
+  "names": 14105,
+  "fifths": [
+   [
+    0.098,
+    0.096,
+    2821
+   ],
+   [
+    0.192,
+    0.169,
+    2821
+   ],
+   [
+    0.274,
+    0.238,
+    2821
+   ],
+   [
+    0.347,
+    0.285,
+    2821
+   ],
+   [
+    0.465,
+    0.431,
+    2821
+   ]
+  ],
+  "worst_gap": 0.061,
+  "top_three": 0.725,
+  "random_three": 0.563,
+  "biggest_name": 0.418,
+  "random_name": 0.247,
+  "range_holds": 0.807,
+  "miss": 5.01,
+  "miss_usual": 5.33
+ },
+ "two_or_more_out": {
+  "sheets": 790,
+  "names": 7361,
+  "fifths": [
+   [
+    0.096,
+    0.068,
+    1477
+   ],
+   [
+    0.189,
+    0.174,
+    1468
+   ],
+   [
+    0.275,
+    0.294,
+    1472
+   ],
+   [
+    0.358,
+    0.458,
+    1472
+   ],
+   [
+    0.507,
+    0.632,
+    1472
+   ]
+  ],
+  "worst_gap": 0.125,
+  "top_three": 0.886,
+  "random_three": 0.684,
+  "biggest_name": 0.595,
+  "random_name": 0.331,
+  "range_holds": 0.792,
+  "miss": 5.6,
+  "miss_usual": 6.92
+ },
+ "ball": {
+  "named": 1480,
+  "right": 0.593,
+  "he_played": 1164,
+  "right_when_he_played": 0.754
+ },
+ "crossed_out": {
+  "names": 1076,
+  "past_games_said": 31.7,
+  "we_said": 24.0,
+  "he_played": 25.1,
+  "we_were_closer": 0.65
+ },
+ "sheets_with_a_new_absence": 2285
+}

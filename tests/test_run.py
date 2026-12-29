@@ -1,0 +1,112 @@
+import io
+import json
+import urllib.error
+
+import pandas as pd
+import pytest
+
+from nextman import __main__ as run
+from nextman import frozen, sources
+from tests.conftest import DAY, write_daily
+
+MORNING = pd.Timestamp(f"{DAY}T14:00:00Z")
+
+
+class Reply(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
+@pytest.fixture
+def quick(monkeypatch):
+    monkeypatch.setattr(sources.time, "sleep", lambda _: None)
+
+    def serve(*replies):
+        waiting = list(replies)
+
+        def opened(request, timeout):
+            reply = waiting.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return Reply(reply)
+
+        monkeypatch.setattr(sources.urllib.request, "urlopen", opened)
+
+    return serve
+
+
+def missing(code):
+    return urllib.error.HTTPError("u", code, "no", None, None)
+
+
+def test_a_download_is_tried_again_and_its_checksum_kept(quick, tmp_path):
+    quick(missing(500), b'{"a": 1}')
+    found = sources._keep("logs", 2027, "http://x/a.json", tmp_path / "a.json", refresh=True)
+    assert found.bytes == 8
+    assert len(found.sha256) == 64
+
+
+def test_a_broken_download_never_replaces_a_good_file(quick, tmp_path):
+    path = tmp_path / "a.json"
+    path.write_text('{"good": 1}')
+    quick(b'{"cut', b'{"cut', b'{"cut')
+    with pytest.raises(sources.SourceError, match="could not download"):
+        sources._keep("logs", 2027, "http://x/a.json", path, refresh=True)
+    assert path.read_text() == '{"good": 1}'
+
+
+def test_a_file_that_is_not_out_yet_is_not_an_error(quick, tmp_path):
+    quick(missing(404))
+    with pytest.raises(sources.NotYet):
+        sources._keep("report", 2027, "http://x/a.json", tmp_path / "a.json", refresh=True)
+
+
+@pytest.fixture
+def offline(monkeypatch, tmp_path, folder, learned):
+    cache = write_daily(tmp_path / "cache_", folder) if (tmp_path / "cache_").mkdir() is None else None
+    monkeypatch.setattr(run, "CACHE", cache)
+    monkeypatch.setattr(run, "LEDGER", tmp_path / "ledger")
+    monkeypatch.setattr(run, "SITE", tmp_path / "site")
+    monkeypatch.setattr(sources, "fetch_daily", lambda *a, **k: [])
+    monkeypatch.setattr(sources, "fetch", lambda *a, **k: [])
+    monkeypatch.setattr(frozen, "load", lambda: (*learned, {"training.parquet": "x"}))
+    return tmp_path
+
+
+def test_a_day_is_built_once_sealed_and_published(offline):
+    entry = run.build(DAY, MORNING, offline / "ledger")
+    assert entry["forecast"]["sheets"]
+    assert run.build(DAY, MORNING, offline / "ledger") is None
+    card = run.publish(DAY, offline / "ledger", offline / "site")
+    assert card["waiting"] == card["sheets"] > 0
+    shown = json.loads((offline / "site" / "tonight.json").read_text())
+    assert shown["hash"] == entry["hash"]
+
+
+def test_the_command_says_wait_stop_or_done(offline, monkeypatch, capsys):
+    monkeypatch.setattr(run, "build", lambda *a, **k: (_ for _ in ()).throw(sources.NotYet("soon")))
+    assert run.main(["build", "--day", DAY]) == run.WAIT
+    monkeypatch.setattr(run, "build", lambda *a, **k: (_ for _ in ()).throw(sources.SourceError("down")))
+    assert run.main(["build", "--day", DAY]) == 1
+    assert "stopped: down" in capsys.readouterr().err
+    assert run.main(["verify"]) == 0
+
+
+@pytest.mark.parametrize(
+    ("day", "season"), [("2026-10-20", 2027), ("2027-04-11", 2027), ("2026-04-01", 2026)]
+)
+def test_season_names_its_ending_year(day, season):
+    assert run.season_of(day) == season
+
+
+def test_frozen_evidence_matches_the_frozen_table():
+    _, answered, hashes = frozen.load()
+    found = json.loads((frozen.DATA / "evidence.json").read_text())
+    assert len(answered) > 5000
+    assert set(hashes) == {"training.parquet", "habits.parquet"}
+    assert found["all"]["worst_gap"] <= 0.05
+    assert found["all"]["top_three"] - found["all"]["random_three"] >= 0.10
+    assert found["ball"]["right_when_he_played"] >= 0.60

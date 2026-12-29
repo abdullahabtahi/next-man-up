@@ -1,0 +1,79 @@
+"""Grade sealed sheets against the box score. Misses count exactly like hits."""
+
+import numpy as np
+import pandas as pd
+
+from nextman.features import RISE
+from nextman.model import random_three
+
+
+def grade_sheet(sheet: dict, box: pd.DataFrame) -> dict | None:
+    """None until the box score is in. Box: one row per man of his team in that game."""
+    if box.empty:
+        return None
+    minutes = dict(zip(box.player, box["min"], strict=True))
+    star = float(minutes.get(sheet["star_id"], 0))
+    names = [{"id": p["id"], "actual": float(minutes.get(p["id"], 0))} for p in sheet["players"]]
+    if star > 0:
+        return {"id": sheet["id"], "sat": False, "star_minutes": star}
+    actual = {n["id"]: n["actual"] for n in names}
+    known = [p for p in sheet["players"] if p["c"] is not None]
+    hits = {p["id"]: actual[p["id"]] - p["exact"] >= RISE for p in known}
+    order = sorted(known, key=lambda p: -p["c"])
+    top = max(minutes, key=lambda m: _load(box, m))
+    ball = next((p["id"] for p in known if p["ball"]), None)
+    return {
+        "id": sheet["id"],
+        "sat": True,
+        "names": names,
+        "hits": [p["id"] for p in known if hits[p["id"]]],
+        "biggest": hits[order[0]["id"]],
+        "three": any(hits[p["id"]] for p in order[:3]),
+        "random_one": round(sum(hits.values()) / len(known), 4),
+        "random_three": round(random_three(len(known), sum(hits.values())), 4),
+        "said": round(sum(p["c"] for p in known), 4),
+        "happened": sum(hits.values()),
+        "ball": None if ball is None else _load(box, ball) >= _load(box, top),
+    }
+
+
+def _load(box: pd.DataFrame, man: int) -> float:
+    row = box[box.player == man]
+    return float(row.load.iloc[0]) if len(row) else 0.0
+
+
+def scorecard(entries: list[dict], logs: pd.DataFrame) -> dict:
+    grades, waiting = {}, 0
+    boxes = {key: box for key, box in logs.groupby(["game", "team_code"])}
+    empty = logs.iloc[:0]
+    for entry in entries:
+        for sheet in entry["forecast"]["sheets"]:
+            grade = grade_sheet(sheet, boxes.get((sheet["game"], sheet["ab"]), empty))
+            if grade is None:
+                waiting += 1
+            else:
+                grades[sheet["id"]] = {
+                    **grade,
+                    "day": entry["day"],
+                    "night": f"{sheet['game']}-{sheet['ab']}",
+                }
+    sat = [g for g in grades.values() if g["sat"]]
+    balls = [g["ball"] for g in sat if g["ball"] is not None]
+    mean = lambda key: round(float(np.mean([g[key] for g in sat])), 3) if sat else None  # noqa: E731
+    return {
+        "days": len(entries),
+        "sheets": sum(len(e["forecast"]["sheets"]) for e in entries),
+        "waiting": waiting,
+        "he_played": sum(not g["sat"] for g in grades.values()),
+        "graded": len(sat),
+        "team_nights": len({g["night"] for g in sat}),
+        "three": mean("three"),
+        "random_three": mean("random_three"),
+        "biggest": mean("biggest"),
+        "random_one": mean("random_one"),
+        "said": round(sum(g["said"] for g in sat), 1),
+        "happened": int(sum(g["happened"] for g in sat)),
+        "ball_named": len(balls),
+        "ball_right": int(sum(balls)),
+        "grades": grades,
+    }
