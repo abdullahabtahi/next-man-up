@@ -16,14 +16,14 @@ EVENING = "pd.Timedelta(hours=23)"
 # what goes wrong, file, the right code, the wrong code
 MISTAKES = [
     ("slate-day box used", "live", "logs[logs.date < when]", "logs[logs.date <= when]"),
-    ("partial box accepted", "live", "< FULL).any()", "< 1).any()"),
+    ("partial box accepted", "live", "whole.get((game, team), False)", "(game, team) in whole.index"),
     ("postponed counted as played", "live", "calendar = games[~games.postponed | games.game.isin(played)]", "calendar = games"),
-    ("postponed game stops night", "live", "_reports(read[\"report\"], tonight, players)", "_reports(read[\"report\"], tonight[~tonight.postponed], players)"),
+    ("a report may only name teams playing", "live", "{*games.home_name, *games.away_name}", "{*tonight.home_name, *tonight.away_name}"),
     ("unfiled team not marked", "live", "frozenset(unreported)", "frozenset()"),
     ("yesterday report accepted", "live", "rows[\"at\"].max() < day", "False"),
     ("guesses between two men", "live", "return close[0] if len(close) == 1 else None", "return close[0] if close else None"),
     ("short names guessed", "live", "short >= 3", "short >= 1"),
-    ("half box graded", "live", "return box[full]", "return box"),
+    ("half box graded", "live", "return box[whole.loc[", "return box if len(box) else box[whole.loc["),
     ("star need not have played", "tonight", "(recent.last > 0)", "(recent.last >= 0)"),
     ("traded man still listed", "tonight", "| ~here", ""),
     ("missing box ignored", "tonight", "if name in behind:", "if False:"),
@@ -57,6 +57,21 @@ MISTAKES = [
     ("order", "ledger", "if day <= last or (clock and when(entry[\"sealed_at\"]) <= when(clock)):", "if False:"),
     ("tamper", "ledger", "if fingerprint(entry) != entry[\"hash\"]:", "if False:"),
     ("never refreshes", "sources", "if refresh or not path.exists():", "if not path.exists():"),
+    ("graded against his last game", "tonight", "\"exact\": round(float(recent.usual[k]), 3)", "\"exact\": round(float(recent.last[k]), 3)"),
+    ("overtime hides a missing man", "live", "totals <= GAP", "totals <= 99"),
+    ("moved game stops the night", "live", "set(rows.team) - league", "set(rows.team) - set(sides.team_name)"),
+    ("half a box counts as whole", "live", "FULL = 230", "FULL = 100"),
+    ("last night's box not checked", "live", "(before.date < slate.day)", "(before.date < slate.day - pd.Timedelta(days=2))"),
+    ("morning report hides a missing one", "live", "pd.Timedelta(minutes=30)", "pd.Timedelta(hours=12)"),
+    ("training cutoff at 8am", "history", "pd.Timedelta(minutes=30)", "pd.Timedelta(hours=8)"),
+    ("last season never graded", "__main__", "{season_of(day), *(season_of(entry[\"day\"]) for entry in past)}", "{season_of(day)}"),
+    ("every ball call right in the card", "score", "\"ball_right\": int(sum(balls))", "\"ball_right\": len(balls)"),
+    ("past games looked up backwards", "tonight", "marks.past_without(team, i, star, int(k))", "marks.past_without(team, i, int(k), star)"),
+    ("no upper range", "tonight", "\"hi\": round(g.high)", "\"hi\": round(g.minutes)"),
+    ("lower range too high", "model", "quantile=0.1)", "quantile=0.4)"),
+    ("ball evidence always right", "frozen", "float(team.load[i, man]) == top", "True"),
+    ("free throws ignored", "history", "0.44 * free_throws", "0 * free_throws"),
+    ("late games vanish unexplained", "__main__", "    forecast[\"skipped\"] += late\n", ""),
 ]  # fmt: skip
 
 
@@ -83,12 +98,14 @@ def broken(folder: Path, edits: list[tuple[str, str, str]]) -> str:
 
 
 def main() -> int:
+    wanted = sys.argv[1:]  # name some to run only those
     cases = [(name, [(file, right, wrong)]) for name, file, right, wrong in MISTAKES]
     # Evening news is blocked twice, so both locks must be opened to see the test fail.
     cases.append(("evening news reaches the forecast", [
         ("live", "pd.Timedelta(minutes=30)", EVENING),
         ("tonight", "pd.Timedelta(minutes=30)", EVENING),
     ]))  # fmt: skip
+    cases = [case for case in cases if not wanted or case[0] in wanted]
     with tempfile.TemporaryDirectory() as scratch, ThreadPoolExecutor(6) as pool:
         folders = [Path(scratch) / str(i) for i in range(len(cases))]
         for folder in folders:

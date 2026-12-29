@@ -1,11 +1,12 @@
 import json
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from nextman import ledger, tonight
 from nextman.contracts import ContractError
-from tests.conftest import DAY, name
+from tests.conftest import DAY, code, name
 
 MORNING = pd.Timestamp(f"{DAY}T14:00:00Z")
 
@@ -159,3 +160,43 @@ def test_one_strange_sheet_does_not_stop_the_night(daily, learned, monkeypatch):
 def test_the_sanity_band_is_checked_at_both_ends():
     sheet = lambda c: {"players": [{"c": c}, {"c": c}, {"c": None}]}  # noqa: E731
     assert [tonight.usual_enough(sheet(c)) for c in (0.05, 0.1, 0.6, 0.8)] == [False, True, True, False]
+
+
+def test_a_game_moved_after_midnight_costs_nobody_else_a_sheet(daily, learned):
+    def move(payloads):
+        game = next(
+            g
+            for g in payloads["schedule"]["leagueSchedule"]["gameDates"][0]["games"]
+            if g["gameId"] == "00299998"
+        )
+        game.update(gameDateEst="2025-02-20T00:00:00Z", gameDateTimeEst="2025-02-20T19:00:00Z",
+                    gameDateTimeUTC="2025-02-21T00:00:00Z")  # fmt: skip
+
+    result = tonight.build(daily(move), *learned)
+    assert {s["ab"] for s in result["sheets"]} == {"COM", "DEL"}
+    assert "Town Alphas had a report but no game today" in result["warnings"]
+
+
+def test_each_number_on_a_sheet_is_the_one_it_claims_to_be(daily, learned, forecast):
+    logs = daily().season.logs
+    grid = logs.pivot_table(index="date", columns="player", values="min", aggfunc="sum").fillna(0)
+    checked = 0
+    for sheet in forecast["sheets"]:
+        star = grid[sheet["star_id"]]
+        dates = (
+            logs[logs.team_code == sheet["ab"]].date
+            if "team_code" in logs
+            else logs[logs.team == next(t for t in (1, 2, 3, 4) if code(t) == sheet["ab"])].date
+        )
+        played = grid.loc[sorted(dates.unique())]
+        for man in (p for p in sheet["players"] if p["c"] is not None):
+            last = played[man["id"]].tail(10)
+            assert man["exact"] == round(last[last > 0].mean(), 3)  # what the grade is measured against
+            without = played[man["id"]][(star.loc[played.index] == 0) & (played[man["id"]] > 0)]
+            if man["s"] is not None:
+                assert (man["s"], man["k"]) == (round(float(without.mean())), len(without))
+                checked += 1
+    assert checked > 5
+    known = [p for s in forecast["sheets"] for p in s["players"] if p["c"] is not None]
+    assert np.mean([p["lo"] < p["e"] for p in known]) > 0.9
+    assert np.mean([p["hi"] > p["e"] for p in known]) > 0.9

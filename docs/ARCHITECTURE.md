@@ -95,6 +95,7 @@ Rule for all: a serious finding is fixed and rechecked before the next milestone
 | Risk | Answer |
 |---|---|
 | Dataset stops or changes shape | Contracts stop the build; the site keeps the last good sheet with its date; last season's replays always work |
+| A game is moved after midnight | Its teams get no sheet and a warning. Every other game goes ahead |
 | A team files no report by midnight | Usual on back-to-back nights. Its regulars still get sheets, and the page says others may be out too |
 | Data terms | Only the CC BY 4.0 dataset is used, with credit, non-commercially. Its content still originates from the NBA, whose terms limit databases of regularly updated statistics. We publish forecasts and a few averages, not the data. The owner should read the terms before launch; this is not legal advice |
 | One or several regulars out | With one out, the biggest names come through a little less than they look. With two or more, clearly more: 63% where the size says 51%. The page says so, and a sheet warns when another regular is already out |

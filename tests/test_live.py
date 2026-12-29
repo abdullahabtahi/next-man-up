@@ -1,8 +1,9 @@
+import pandas as pd
 import pytest
 
 from nextman import live
 from nextman.contracts import ContractError
-from tests.conftest import write_daily
+from tests.conftest import DAY, write_daily
 
 
 def test_a_slate_reads_real_tip_times_and_regular_games_only(daily):
@@ -105,3 +106,36 @@ def test_only_complete_box_scores_are_graded(tmp_path, folder):
     lost = set(whole.game + whole.team_code) - set(part.game + part.team_code)
     assert len(lost) == 1
     assert next(iter(lost)).endswith("ALP")
+
+
+def test_a_box_score_must_be_whole_even_in_overtime(monkeypatch):
+    monkeypatch.undo()  # the real limits, not the made-up league's
+    man = lambda game, team, minutes: {"game": game, "team": team, "min": minutes}  # noqa: E731
+    rows = [man("a", 1, 240), man("a", 2, 236), man("overtime", 1, 265), man("overtime", 2, 235)]
+    rows += [man("half", 1, 150), man("half", 2, 150)]
+    whole = live.complete(pd.DataFrame(rows).set_index(["game", "team"])["min"])
+    assert whole[whole].index.tolist() == [("a", 1), ("a", 2), ("overtime", 1)]
+
+
+def test_last_nights_missing_box_score_is_noticed(daily):
+    def lose(payloads):
+        rows = payloads["logs"]["resultSets"][0]["rowSet"]
+        last = max(r[0] for r in rows if r[1] == 1)
+        rows[:] = [r for r in rows if r[0] != last]
+
+    assert not live.waiting_for_box_score(daily(), 1)
+    assert live.waiting_for_box_score(daily(lose), 1)
+
+
+def test_a_report_filed_in_the_morning_still_counts_as_missing_at_midnight(daily):
+    def late(payloads):
+        row = dict(
+            payloads["report"]["slots"][0]["rows"][0], team="Town Deltas", report_datetime=f"{DAY}T09:30:00"
+        )
+        payloads["report"]["slots"].append({"rows": [row]})
+
+    assert daily(late).unreported == frozenset({4})
+
+
+def test_a_season_that_has_not_begun_has_no_box_scores(tmp_path):
+    assert live.box_scores(tmp_path, 2030).empty

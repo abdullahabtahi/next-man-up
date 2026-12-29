@@ -82,3 +82,9 @@ def test_a_fourth_name_coming_through_does_not_count_as_our_top_three():
         {**sheet(), "star_id": 99, "players": names}, box(m0=10, m1=10, m2=10, m3=30, m4=10)
     )
     assert (grade["biggest"], grade["three"], grade["hits"]) == (False, False, [3])
+
+
+def test_the_scorecard_counts_wrong_ball_calls_as_wrong():
+    entries = [{"day": "d", "forecast": {"sheets": [sheet()]}}]
+    wrong, right = (score.scorecard(entries, box(m11=a, m13=b)) for a, b in ((26, 36), (36, 26)))
+    assert [(c["ball_named"], c["ball_right"]) for c in (wrong, right)] == [(1, 0), (1, 1)]

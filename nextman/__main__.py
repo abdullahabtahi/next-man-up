@@ -129,7 +129,10 @@ def main(argv: list[str] | None = None) -> int:
             build(day)
         elif args.job == "score":
             for year in {season_of(day), *(season_of(entry["day"]) for entry in ledger.verify(LEDGER))}:
-                sources.fetch_daily(CACHE, year, day, kinds=("logs",))
+                try:
+                    sources.fetch_daily(CACHE, year, day, kinds=("logs",))
+                except sources.NotYet:
+                    say(f"no box scores for {year} yet")  # normal before a season starts
             publish(day)
         else:
             say(f"{len(ledger.verify(LEDGER))} sealed days, chain intact")

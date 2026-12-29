@@ -143,8 +143,9 @@ def write_daily(folder: Path, season_folder: Path, *, change=None) -> Path:
 
 
 @pytest.fixture(autouse=True)
-def made_up_teams_play_fewer_minutes(monkeypatch):
+def made_up_teams_play_uneven_minutes(monkeypatch):
     monkeypatch.setattr(live, "FULL", 150)
+    monkeypatch.setattr(live, "GAP", 90)
 
 
 @pytest.fixture

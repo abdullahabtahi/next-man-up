@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from nextman import contracts
-from nextman.history import load_season, midnight, status_at, team_seasons, tip_times
+from nextman.history import load_season, midnight, plays, status_at, team_seasons, tip_times
 from tests.conftest import write_season
 
 
@@ -53,3 +53,12 @@ def broken(folder, tmp_path, kind, change):
 def test_bad_data_stops_the_build(folder, tmp_path, kind, change, words):
     with pytest.raises(contracts.ContractError, match=words):
         load_season(broken(folder, tmp_path, kind, change), 2025)
+
+
+def test_free_throws_count_toward_the_plays_a_man_ends():
+    assert plays(10, 5, 2, 3) == pytest.approx(17.2)
+
+
+def test_the_cutoff_is_half_past_midnight(season):
+    tip = pd.DataFrame({"tip": pd.to_datetime(["2025-01-08 19:00", "2025-01-08 12:00"])})
+    assert midnight(tip).tolist() == [pd.Timestamp("2025-01-08 00:30")] * 2

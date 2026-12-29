@@ -88,12 +88,21 @@ def test_a_day_is_built_once_sealed_and_published(offline):
     assert shown["hash"] == entry["hash"]
 
 
-def test_the_seal_carries_the_time_it_was_made_not_the_time_it_started(offline):
-    ticks = iter(pd.date_range("2025-01-08T23:59:59Z", periods=9, freq="4s"))
-    entry = run.build(DAY, offline / "ledger", clock=lambda: next(ticks))
-    first_tip = {s["game"] for s in entry["forecast"]["sheets"]}
-    assert entry["sealed_at"] > "2025-01-08T23:59:59" or first_tip == {"00299999"}
-    assert all(s["tip_utc"] > entry["sealed_at"] for s in entry["forecast"]["sheets"])
+def test_games_that_tip_while_we_forecast_are_dropped_and_the_seal_says_when(offline, monkeypatch):
+    """The first game tips at midnight UTC. Forecasting starts before that and ends after."""
+    now = [pd.Timestamp("2025-01-08T23:59:58Z")]
+    forecast = run.tonight.build
+
+    def slow(*args):
+        now[0] = pd.Timestamp("2025-01-09T00:00:03Z")
+        return forecast(*args)
+
+    monkeypatch.setattr(run.tonight, "build", slow)
+    entry = run.build(DAY, offline / "ledger", clock=lambda: now[0])
+    assert entry["sealed_at"] == "2025-01-09T00:00:03+00:00"
+    assert {s["game"] for s in entry["forecast"]["sheets"]} == {"00299999"}
+    late = {"what": "ALP and BRA", "why": "started before today's sheets were ready"}
+    assert late in entry["forecast"]["skipped"]
 
 
 def test_an_early_run_waits_for_a_late_box_score_but_not_forever(offline, monkeypatch):
@@ -174,3 +183,24 @@ def test_only_names_we_would_cross_out_are_counted_as_crossed_out(season):
     expected = sum(1 for found in past if found and found[0] - 27.0 >= 5)
     assert 0 < sum(1 for found in past if found and found[0] >= 27.0)
     assert len(frozen.chased(season, tested)) == expected < sum(1 for f in past if f and f[0] >= 27.0)
+
+
+def test_last_seasons_sheets_are_still_graded_after_the_summer(offline, monkeypatch):
+    run.build(DAY, offline / "ledger", clock=lambda: MORNING)
+    asked, real = [], run.live.box_scores
+    monkeypatch.setattr(run.live, "box_scores", lambda folder, year: asked.append(year) or real(folder, year))
+    card = run.publish("2025-10-01", offline / "ledger", offline / "site")
+    assert asked == [2025, 2026]
+    assert card["waiting"] == card["sheets"]
+
+
+def test_scoring_before_a_season_starts_is_not_an_error(offline, monkeypatch):
+    monkeypatch.setattr(sources, "fetch_daily", lambda *a, **k: (_ for _ in ()).throw(sources.NotYet("soon")))
+    assert run.main(["score", "--day", "2025-10-01"]) == 0
+
+
+def test_ball_calls_are_right_only_when_he_led_his_team(season, monkeypatch):
+    monkeypatch.setattr(marks, "has_the_ball", lambda team, i, out: int(team.load[i].argmax()))
+    assert frozen.ball_calls(season).right.all()
+    monkeypatch.setattr(marks, "has_the_ball", lambda team, i, out: int(team.load[i].argmin()))
+    assert not frozen.ball_calls(season).right.any()

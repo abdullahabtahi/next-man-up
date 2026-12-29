@@ -13,6 +13,7 @@ from nextman.history import Season, load_rosters, plays
 from nextman.sources import daily_path
 
 FULL = 230  # a team plays 240 minutes; the least ever recorded after rounding is 232
+GAP = 6  # both teams play the same minutes; after rounding they never differed by more than 5
 NEEDED = {"GAME_ID", "GAME_DATE", "TEAM_ID", "TEAM_ABBREVIATION", "PLAYER_ID", "PLAYER_NAME", "MIN", "FGA",
           "FTA", "FG3A", "FG3M", "TOV", "AST", "REB"}  # fmt: skip
 
@@ -59,6 +60,12 @@ def match(name: str, team: list[tuple[str, int]]) -> int | None:
         ):
             close.append(player)
     return close[0] if len(close) == 1 else None
+
+
+def complete(minutes: pd.Series) -> pd.Series:
+    """Is each box score whole? Minutes are indexed by game and team. A missing man shows even in overtime."""
+    totals = minutes.groupby(level=[0, 1]).sum()
+    return (totals >= FULL) & (totals.groupby(level=0).transform("max") - totals <= GAP)
 
 
 def _games(payload: dict) -> pd.DataFrame:
@@ -115,7 +122,7 @@ EMPTY = pd.DataFrame(columns=["game", "team", "player", "at", "tip", "status"]).
 
 
 def _reports(
-    payload: dict, games: pd.DataFrame, players: pd.DataFrame
+    payload: dict, games: pd.DataFrame, players: pd.DataFrame, league: set[str]
 ) -> tuple[pd.DataFrame, set[int], list[str]]:
     """Reports up to midnight, the teams that had not filed by then, and names we could not place."""
     if games.empty:
@@ -134,8 +141,10 @@ def _reports(
         )
         for side in ("home", "away")
     )
-    if strangers := set(rows.team) - set(sides.team_name):
+    if strangers := set(rows.team) - league:
         raise contracts.ContractError(f"the report names teams not on the schedule: {sorted(strangers)}")
+    # A game moved after midnight is still on the report. It must not cost everyone else their sheets.
+    moved = [f"{t} had a report but no game today" for t in sorted(set(rows.team) - set(sides.team_name))]
     rows = rows.merge(sides, left_on="team", right_on="team_name", suffixes=("_raw", ""))
     rows = rows.dropna(subset=["player_name", "current_status"])
     unreported = {int(t) for t in sides["id"]} - {int(t) for t in rows["id"]}
@@ -150,7 +159,7 @@ def _reports(
     ]
     rows = rows.assign(player=found)
     lost = rows[rows.player.isna()].drop_duplicates(["player_name", "team_name"])
-    warnings = [
+    warnings = moved + [
         f"{r.player_name} ({r.team_name}, {r.current_status}) is not in the player list"
         for r in lost.itertuples()
     ]
@@ -202,7 +211,9 @@ def _load_slate(folder: Path, year: int, day: str) -> Slate:
     when = pd.Timestamp(day)
     logs = _logs(read["logs"], schedule)
     tonight = games[games.day == when].reset_index(drop=True)
-    reports, unreported, warnings = _reports(read["report"], tonight, players)
+    reports, unreported, warnings = _reports(
+        read["report"], tonight, players, {*games.home_name, *games.away_name}
+    )
     season = Season(year, schedule, logs[logs.date < when], reports, load_rosters(folder, year),
                     tonight.set_index("game").tip_et)  # fmt: skip
     names = {**dict(zip(players.PERSON_ID, players.DISPLAY_FIRST_LAST, strict=True)),
@@ -223,13 +234,14 @@ def waiting_for_box_score(slate: Slate, team: int) -> bool:
     """True if a game this team has already played is missing, or only partly in."""
     before = slate.season.schedule
     before = before[(before.team == team) & (before.date < slate.day)]
-    logs = slate.season.logs[slate.season.logs.team == team]
-    minutes = logs.groupby("game")["min"].sum()
-    return bool((minutes.reindex(before.game).fillna(0) < FULL).any())
+    whole = complete(slate.season.logs.set_index(["game", "team"])["min"])
+    return not all(whole.get((game, team), False) for game in before.game)
 
 
 def box_scores(folder: Path, year: int) -> pd.DataFrame:
-    """Every complete box score of a season, with the team code used on the sheets."""
+    """Every complete box score of a season so far, with the team code used on the sheets."""
+    if not daily_path(folder, "logs", year, "").exists():
+        return pd.DataFrame(columns=["game", "day", "team_code", "player", "min", "load"])  # not begun yet
     raw = _table(_read(folder, "logs", year, ""))
     contracts.check_columns("daily logs", raw, NEEDED)
     box = pd.DataFrame(
@@ -242,5 +254,6 @@ def box_scores(folder: Path, year: int) -> pd.DataFrame:
             "load": plays(raw.FGA, raw.FTA, raw.TOV, raw.AST),
         }
     )
-    full = box.groupby(["game", "team_code"])["min"].transform("sum") >= FULL
-    return box[full]
+    keys = ["game", "team_code"]
+    whole = complete(box.set_index(keys)["min"])
+    return box[whole.loc[pd.MultiIndex.from_frame(box[keys])].to_numpy()]

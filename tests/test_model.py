@@ -51,3 +51,10 @@ def test_minutes_learn_only_from_men_who_played(frames):
     np.testing.assert_array_equal(
         model.train(both).predict(x).minutes, model.train(frames[2024]).predict(x).minutes
     )
+
+
+def test_about_one_in_ten_falls_below_the_range_and_one_in_ten_above(frames):
+    guess, now = model.train(frames[2024]).predict(frames[2025][FEATURES].to_numpy(float)), frames[2025]
+    played = (now.actual > 0).to_numpy()
+    assert 0.03 < (now.actual.to_numpy() < guess.low)[played].mean() < 0.22
+    assert 0.03 < (now.actual.to_numpy() > guess.high)[played].mean() < 0.22
