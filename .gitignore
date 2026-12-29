@@ -1,0 +1,12 @@
+feasibility/dl/
+feasibility/out/
+feasibility/**/__pycache__/
+.impeccable/
+.claude/
+.venv/
+.cache/
+.coverage
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+.DS_Store
