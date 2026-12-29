@@ -37,11 +37,11 @@ The sizes are honest on average: names we give 48% come through 51% of the time,
 - With one regular out, names come through a little less than they look (up to 6 points). With two or more out at once, more than they look (up to 13 points).
 - A typical minutes forecast misses by 5.2 minutes. The plain ten-game average misses by 5.8.
 - The ball goes to the right man 59% of the time, or 75% when he plays: at midnight we cannot know who else will sit.
-- More than 4 in 10 regulars who end up missing are only ruled out after midnight, so a sheet can still list a man who is ruled out later.
+- About 3 in 4 newly missing regulars are ruled out after midnight ([count](feasibility/lineupshock/out/midnight.txt)). That is why every regular gets a sheet, and why a sheet can still list a man who is ruled out later.
 - It forecasts minutes, not matchups.
 - No coach has tested it yet.
 
-Every number here and on the site comes from [`data/evidence.json`](data/evidence.json), except the 9 and 4, which come from [`feasibility/lineupshock/splits.py`](feasibility/lineupshock/splits.py).
+Every number here and on the site comes from [`data/evidence.json`](data/evidence.json), except the 9, the 4 and the 1,380 cases, which come from [`feasibility/lineupshock/splits.py`](feasibility/lineupshock/splits.py), and the midnight count linked above.
 
 ## How it works
 

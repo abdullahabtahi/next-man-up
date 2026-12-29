@@ -51,7 +51,7 @@ function start({ replays, tonight, season }) {
   // Our worst miss: none of our three biggest names came through, and someone smaller played the most extra minutes.
   const missed = (n) => { const k = known(n); return k.slice(0, 3).some(rose) ? 0 : Math.max(0, ...k.slice(3).map(extra)); };
   const worst = past.reduce((a, b) => (missed(b) > missed(a) ? b : a));
-  const oversold = (n) => known(n).slice(3).filter((p) => p.s != null && p.s - p.e >= FAR).sort((a, b) => (b.s - b.e) - (a.s - a.e))[0];
+  const oversold = (n) => known(n).slice(3).filter((p) => !p.ball && p.s != null && p.s - p.e >= FAR).sort((a, b) => (b.s - b.e) - (a.s - a.e))[0];
 
   // The coach can back his own man. Kept on this device only, one pick a night, so the two calls can be compared.
   const KEY = 'nmu-picks'; let picks = {};
@@ -103,6 +103,7 @@ function start({ replays, tonight, season }) {
   function advice() {
     if (stage === DONE) return mine() ? `You backed ${shown(mine())}: ${signed(mine())}. Our biggest name, ${shown(known(night)[0])}: ${signed(known(night)[0])}.` : '';
     if (night.live && night.also_out?.length) return `${list(night.also_out.map(surname))} ${night.also_out.length > 1 ? 'are' : 'is'} out too. These sizes run small.`;
+    if (night.live && night.reported === false) return `The ${team(night.team)} had not filed their injury report by midnight. Others may be out too.`;
     if (night.wait == null || (night.live && stage === OUT)) return '';
     if (night.id === first) return '';
     if (stage === OUT) return `Ruled out at ${night.news} ET, ${ago(night.mins)} before tip.`;
@@ -170,7 +171,7 @@ function start({ replays, tonight, season }) {
 const percent = (x) => `${Math.round(100 * x)}%`;
 let proof = {};
 function tell(past, tonight, known) {
-  const { evidence, score } = proof; if (tonight) $('sealed').textContent = `Latest sheets: ${day(tonight.day)}, using what was known at midnight ET, sealed ${new Date(tonight.sealed_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).toLowerCase()} ET. They list regulars who played their team’s last game.${tonight.skipped?.length ? ` No sheet: ${tonight.skipped.map((k) => `${k.what} (${k.why})`).join(', ')}.` : ''} `;
+  const { evidence, score } = proof; if (tonight) $('sealed').textContent = `Latest sheets: ${day(tonight.day)}, using what was known at midnight ET, sealed ${new Date(tonight.sealed_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).toLowerCase()} ET. Each team shows its regulars who played the last game.${tonight.skipped?.length ? ` No sheet for ${tonight.skipped.map((k) => `${k.what} (${k.why})`).join(', ')}.` : ''} `;
   if (!evidence) { document.querySelectorAll('.measured').forEach((e) => { e.hidden = true; }); return; }
   const rows = [4, 2, 0].map((k) => evidence.all.fifths[k]);
   document.querySelectorAll('.sizes li').forEach((li, i) => { li.style.setProperty('--c', rows[i][0]); li.querySelector('b').textContent = percent(rows[i][1]); });
@@ -184,6 +185,7 @@ function tell(past, tonight, known) {
     ? `${score.graded} ${score.graded === 1 ? 'sheet' : 'sheets'} graded so far, from ${score.team_nights} team ${score.team_nights === 1 ? 'night' : 'nights'}. Our three biggest names caught someone who came through ${percent(score.three)} of the time; a random three would manage ${percent(score.random_three)}.${score.graded < 100 ? ' That is too few to judge yet.' : ''}`
     : `${score.sheets} sheets sealed before tip-off, none graded yet. A sheet counts only if its man really sits.`;
 }
+$('loading').hidden = false;
 const load = (name) => fetch(`data/${name}.json`, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json(); });
 const optional = (name, instead) => load(name).catch(() => instead);
 Promise.all([load('replays'), optional('tonight', null), optional('season', []), optional('evidence', null), optional('score', null)])

@@ -82,7 +82,7 @@ def test_a_day_without_games_builds_an_empty_slate(daily, learned):
 
     result = tonight.build(daily(rest), *learned)
     assert result["sheets"] == []
-    assert result["skipped"] == [{"what": "tonight", "why": "no regular-season games"}]
+    assert result["skipped"] == [{"what": "any team", "why": "no regular-season games today"}]
 
 
 def same(a, b):

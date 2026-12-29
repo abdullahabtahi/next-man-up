@@ -11,10 +11,10 @@ The coach hears that a star is out before any public feed does. So we do not cha
 
 | Question | Finding | Decision |
 |---|---|---|
-| Which data arrives in time? | The project's tidy files often land after tip-off: about one game in five would be missed. Its raw store landed by 8:26am ET on all 59 days checked | Read the [raw store](https://github.com/sportsdataverse/hoopR-nba-stats-raw) |
+| Which data arrives in time? | The project's tidy files often land after tip-off: about one game in five would be missed. Its raw store landed by 8:26am ET on all 59 days checked in its commit log on December 29 | Read the [raw store](https://github.com/sportsdataverse/hoopR-nba-stats-raw) |
 | Can we read the NBA's own report? | A plain request works, but NBA.com's [terms](https://www.nba.com/termsofuse) restrict republishing its content, and the common tool disguises itself as a browser | Not used |
 | Are midnight forecasts honest? | Yes on average: worst fifth 3 points off. Three biggest names catch a riser 78% v 61% at random, over 2,285 absences | Build on midnight data |
-| Is it enough to prepare listed players? | **No.** Only 54% to 58% of newly missing regulars were on the midnight report (needed 60%) | Prepare every regular: 25+ usual minutes, played the last game |
+| Is it enough to prepare listed players? | **No.** Only 54% to 58% of newly missing regulars were on the midnight report at all (needed 60%), and 25% were already ruled out | Prepare every regular: 25+ usual minutes, played the last game |
 | Does "has the ball" survive at midnight? | 59% if every call counts, because the man named is sometimes ruled out later. **75% when he plays** | Kept, and the page says "when he plays" |
 
 ## Flow
@@ -43,7 +43,7 @@ flowchart LR
 | `contracts.py`, `live.py` | Check and read today's files. Real tip times in UTC | Bad data stops the build. A name that cannot be matched is reported, never dropped quietly |
 | `features.py` | One function builds features for training **and** tonight | It matched the research code on 7,847 of 7,847 rows of a real season |
 | `frozen.py`, `data/` | Past seasons and the measured evidence, frozen in the repository | No upstream change can move the model or the numbers |
-| `model.py` | Chance of 5+ extra minutes, minutes, likely range | Small scikit-learn models, trained in seconds on each run. Deep learning was not justified by 33,000 rows |
+| `model.py` | Chance of 5+ extra minutes, minutes, likely range | Small scikit-learn models, trained in seconds on each run. Deep learning was not justified by 35,000 rows |
 | `marks.py`, `habits.py` | Don't chase, has the ball, what he does, when a team decides | Simple rules, each tested |
 | `tonight.py` | A sheet for every regular, and a reason for every game without one | |
 | `ledger.py` | Append-only record; each entry holds the hash of the one before | |
@@ -61,7 +61,7 @@ Each day's entry holds the forecasts, the checksum of every input, the code vers
 
 ## Grading
 
-A sheet counts only if its man played 0 minutes. About 8% of sheets will ever count, some 4 or 5 a day, and sheets from the same team night are not independent. So the scorecard shows how many were graded beside every rate, always next to a random pick, and makes no claim below 100.
+A sheet counts only if its man played 0 minutes. About 8% of sheets will ever count ([measured](../feasibility/lineupshock/out/midnight.txt)), some 4 or 5 a day, and sheets from the same team night are not independent. So the scorecard shows how many were graded beside every rate, always next to a random pick, and makes no claim below 100.
 
 ## Free hosting, compared
 
@@ -76,7 +76,7 @@ A sheet counts only if its man played 0 minutes. About 8% of sheets will ever co
 ## Quality bar
 
 - Python 3.12, `uv` lockfile, `ruff`, `pytest`, 80%+ coverage on `nextman/`.
-- Tests that matter most: no information from after midnight leaks in; features equal the research code's on real nights; a tampered ledger is caught; stale or broken data stops the build. Known mistakes are also put back into the code on purpose, to check that a test catches each one.
+- Tests that matter most: no information from after midnight leaks in; features equal the research code's on real nights; a tampered ledger is caught; stale or broken data stops the build. Known mistakes are also put back into the code on purpose, to check that a test catches each one: `uv run python tests/break_it.py`.
 - Workflows: actions pinned to exact commits, least permissions, no secrets.
 - Site: WCAG 2.2 AA target, works at 320px, loads no third-party code.
 

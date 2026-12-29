@@ -166,9 +166,9 @@ def build(slate: Slate, models: Models, answered: pd.DataFrame) -> dict:
                 skipped.extend({"what": s["star"], "why": "far outside anything tested"} for s in made
                                if not usual_enough(s))  # fmt: skip
                 if not made:
-                    skipped.append({"what": name, "why": f"needs {WINDOW} games and a healthy regular"})
+                    skipped.append({"what": name, "why": "too few games yet, or no healthy regular"})
     if slate.games.empty:
-        skipped.append({"what": "tonight", "why": "no regular-season games"})
+        skipped.append({"what": "any team", "why": "no regular-season games today"})
     check(sheets)
     return {
         "day": f"{slate.day:%Y-%m-%d}",
