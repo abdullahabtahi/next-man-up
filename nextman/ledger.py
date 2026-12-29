@@ -17,7 +17,9 @@ class LedgerError(ValueError):
 
 
 def canonical(value: object) -> bytes:
-    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    return json.dumps(
+        value, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+    ).encode()
 
 
 def fingerprint(entry: dict) -> str:
@@ -48,7 +50,7 @@ def seal(folder: Path, forecast: dict, record: dict) -> dict | None:
     }
     entry["hash"] = fingerprint(entry)
     with (folder / f"{forecast['day']}.json").open("x", encoding="utf-8") as file:  # never overwrites
-        file.write(json.dumps(entry, ensure_ascii=False, indent=1) + "\n")
+        file.write(json.dumps(entry, ensure_ascii=False, allow_nan=False, indent=1) + "\n")
     return entry
 
 

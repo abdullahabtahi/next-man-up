@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from nextman import frozen, habits, ledger, live, score, sources, tonight
+from nextman import frozen, habits, ledger, live, replays, score, sources, tonight
 from nextman.contracts import ContractError
 from nextman.history import load_season
 
@@ -30,7 +30,9 @@ def season_of(day: str) -> int:
 
 def write(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8"
+    )
 
 
 def commit() -> str:
@@ -81,7 +83,8 @@ def publish(day: str, folder: Path = LEDGER, site: Path = SITE) -> dict:
     newest = past[-1] if past else None
     write(site / "tonight.json", None if newest is None else {
         **newest["forecast"], "sealed_at": newest["sealed_at"], "hash": newest["hash"]})  # fmt: skip
-    write(site / "score.json", card)
+    write(site / "score.json", {k: v for k, v in card.items() if k != "grades"})
+    write(site / "season.json", score.finished(past, card))
     write(site / "evidence.json", json.loads((frozen.DATA / "evidence.json").read_text()))
     say(f"graded {card['graded']} of {card['sheets']} sheets, {card['waiting']} waiting")
     return card
@@ -96,8 +99,9 @@ def main(argv: list[str] | None = None) -> int:
     day = args.day or f"{now.tz_convert(ZoneInfo('America/New_York')):%Y-%m-%d}"
     try:
         if args.job == "freeze":
-            sources.fetch(CACHE, frozen.TRAIN)
+            sources.fetch(CACHE, [*frozen.TRAIN, frozen.TRAIN[-1] + 1])
             found = frozen.freeze(CACHE)
+            write(SITE / "replays.json", replays.build(CACHE))
             say(f"{found['all']['sheets']} past sheets, worst gap {found['all']['worst_gap']}")
         elif args.job == "build":
             build(day, now)

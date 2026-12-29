@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Next Man Up</title>
+<meta name="description" content="When a star is ruled out, who deserves your attention. The bigger the name, the likelier he plays a lot more.">
+<meta name="theme-color" content="#ffffff">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="names.css">
+</head>
+<body>
+<header><button type="button" id="prev" aria-label="Previous night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><select id="night" aria-label="Choose a night"></select><button type="button" id="next" aria-label="Next night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><strong>Next Man Up</strong></header>
+<main>
+  <noscript><p class="fail">This page needs JavaScript to show the games.</p></noscript>
+  <p id="fail" class="fail" hidden>The games did not load. Refresh the page to try again.</p>
+  <section id="sheet" class="sheet" hidden>
+    <h1 id="who" tabindex="-1"></h1>
+    <p id="wait" class="wait" role="status"></p>
+    <p id="key" class="key" role="status"></p>
+    <ol id="wall" class="wall" role="list"></ol>
+    <button type="button" id="flip" class="flip"></button>
+  </section>
+  <section id="proof" class="proof" hidden>
+    <h2>Why one name is crossed out</h2>
+    <p class="pair"><span><b class="nine">+9</b> promised</span><span><b class="four">+4</b> played</span></p>
+    <p>Many tools look up past games without the star. When those promise a teammate 5 or more extra minutes, they promise 8.8 on average. He gets 3.9. We checked 1,380 cases since 2023-24.</p>
+    <h2>Can you trust the size?</h2>
+    <ul class="sizes" role="list"><li><b>53%</b> of names this size came through</li><li><b>24%</b> of these</li><li><b>11%</b> of these</li></ul>
+    <p>Coming through means playing 5 or more extra minutes. <span id="tested"></span> <span id="won"></span></p>
+    <h2>Who has the ball?</h2>
+    <p>Size shows who plays more, not who is most dangerous. So one man gets the ball: the teammate left who usually shoots and creates the most. We name him only when he is clearly ahead. <span id="balls"></span></p>
+    <div id="record" hidden><h2>The live record</h2><p id="recordtext"></p></div>
+    <p class="links"><button type="button" id="eg">Example night</button><button type="button" id="am">A questionable star</button><button type="button" id="worst">Our worst miss</button></p>
+  </section>
+</main>
+<footer>Next Man Up. <span id="sealed"></span>Last season’s nights are replays, and the example night was picked by hand. It forecasts minutes, not matchups. Data: sportsdataverse, CC BY 4.0. Independent, not affiliated with the NBA or any team.</footer>
+<script src="names.js"></script>
+</body>
+</html>

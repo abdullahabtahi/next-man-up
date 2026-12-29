@@ -77,3 +77,27 @@ def scorecard(entries: list[dict], logs: pd.DataFrame) -> dict:
         "ball_right": int(sum(balls)),
         "grades": grades,
     }
+
+
+def finished(entries: list[dict], card: dict) -> list[dict]:
+    """Graded sheets with their results, newest first, in the shape the site replays."""
+    done = []
+    for entry in reversed(entries):
+        for sheet in entry["forecast"]["sheets"]:
+            grade = card["grades"].get(sheet["id"])
+            if not grade or not grade["sat"]:
+                continue
+            actual = {n["id"]: n["actual"] for n in grade["names"]}
+            players = [
+                {**p, "a": round(actual[p["id"]]), "up": p["id"] in grade["hits"]} for p in sheet["players"]
+            ]
+            done.append(
+                {
+                    **sheet,
+                    "date": entry["day"],
+                    "wait": None,
+                    "players": players,
+                    "ballok": bool(grade["ball"]),
+                }
+            )
+    return done

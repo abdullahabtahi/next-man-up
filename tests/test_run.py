@@ -110,3 +110,8 @@ def test_frozen_evidence_matches_the_frozen_table():
     assert found["all"]["worst_gap"] <= 0.05
     assert found["all"]["top_three"] - found["all"]["random_three"] >= 0.10
     assert found["ball"]["right_when_he_played"] >= 0.60
+
+
+def test_nothing_a_browser_cannot_read_is_ever_written(tmp_path):
+    with pytest.raises(ValueError, match="JSON"):
+        run.write(tmp_path / "x.json", {"number": float("nan")})

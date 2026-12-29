@@ -106,8 +106,8 @@ def load_rosters(folder: Path, year: int) -> pd.DataFrame:
                     {
                         "player": raw.player_id.astype(int),
                         "team": raw.team_id.astype(int),
-                        "number": raw.num.astype(str),
-                        "position": raw.position.astype(str),
+                        "number": raw.num.fillna("").astype(str),
+                        "position": raw.position.fillna("").astype(str),
                         "distance": distance,
                     }
                 )

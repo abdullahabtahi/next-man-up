@@ -68,7 +68,7 @@ def write_season(folder: Path, year: int, games: int = 40, seed: int = 0) -> Non
     pd.DataFrame(logs, columns=columns).to_parquet(folder / f"player_game_logs_{year}.parquet")
     columns = "report_datetime game_date game_time current_status game_id team_id person_id".split()
     pd.DataFrame(reports, columns=columns).to_parquet(folder / f"injury_report_{year}.parquet")
-    roster = [(player(t, k), t, k, "GFC"[k % 3]) for t in TEAMS for k in range(MEN)]
+    roster = [(player(t, k), t, None if k == 5 else str(k), "GFC"[k % 3]) for t in TEAMS for k in range(MEN)]
     pd.DataFrame(roster, columns=["player_id", "team_id", "num", "position"]).to_parquet(
         folder / f"rosters_{year}.parquet"
     )
