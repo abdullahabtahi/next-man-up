@@ -5,6 +5,7 @@ const el = (tag, cls, text) => Object.assign(document.createElement(tag), { clas
 const surname = (n) => n.replace(/ (Jr\.|Sr\.|I{2,3}|IV)$/, '').split(' ').slice(1).join(' ') || n;
 const day = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const team = (t) => (/Trail Blazers/.test(t) ? 'Trail Blazers' : t.split(' ').pop());
+const matchup = (n) => `${team(n.team)} ${n.home ? 'v' : 'at'} ${team(n.opp)}`;
 const ago = (m) => (m < 60 ? `${m} minutes` : [`${Math.floor(m / 60)} ${m < 120 ? 'hour' : 'hours'}`, m % 60 ? `${m % 60} minutes` : ''].filter(Boolean).join(' '));
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 const ROLE = { G: 'guard', F: 'forward', C: 'center', 'G-F': 'guard-forward', 'F-G': 'forward-guard', 'F-C': 'forward-center', 'C-F': 'center-forward' };
@@ -35,7 +36,7 @@ function teamsOf(tonight) {
   const teams = new Map();
   (tonight?.sheets ?? []).forEach((s) => {
     const id = `${s.game}-${s.ab}`;
-    if (!teams.has(id)) teams.set(id, { id, live: true, date: tonight.day, team: s.team, opp: s.opp, home: s.home, tip: s.tip, players: [], sheets: [] });
+    if (!teams.has(id)) teams.set(id, { id, game: s.game, live: true, date: tonight.day, team: s.team, opp: s.opp, home: s.home, tip: s.tip, players: [], sheets: [] });
     teams.get(id).sheets.push({ ...s, live: true, date: tonight.day, parent: id });
   });
   return [...teams.values()];
@@ -131,7 +132,7 @@ function start({ replays, tonight, season }) {
   }
   function paint() {
     const root = document.documentElement.classList; root.toggle('done', stage === DONE); root.toggle('morning', stage === MORNING);
-    const game = `${team(night.team)} ${night.home ? 'v' : 'at'} ${team(night.opp)}`;
+    const game = matchup(night);
     const healthy = night.live && !/Out|Questionable|Doubtful/.test(night.status);
     const title = stage === ASK ? `Who is out${fresh ? ' tonight' : ''}?` : healthy ? `Without ${night.star}` : `${night.star} is ${stage === MORNING ? (night.status ?? 'questionable').toLowerCase() : 'out'}.`;
     $('who').textContent = title; document.title = `${title} ${game} | Next Man Up`; $('wait').textContent = stage === ASK ? '' : advice();
@@ -144,11 +145,19 @@ function start({ replays, tonight, season }) {
   const unsure = (n) => (n.live ? /Questionable|Doubtful/.test(n.status) : n.wait != null && n.id !== first);
   const place = () => nights.findIndex((n) => n.id === (night.parent ?? night.id));
   const landing = () => (fresh ? teams.find((t) => t.sheets.some((s) => s.status === 'Questionable')) ?? teams[0] : null) ?? past.find((n) => n.id === first) ?? past[0];
+  function pick() {
+    night ??= landing(); stop(); document.documentElement.classList.remove('done', 'morning'); document.querySelector('meta[name=theme-color]').content = '#ffffff';
+    $('game').textContent = `Back to ${matchup(night)}`; document.title = `${$('facing').textContent} | Next Man Up`; scrollTo(0, 0); $('facing').focus({ preventScroll: true });
+  }
+  const picking = () => !$('picker').hidden;
   function open(id, done = false) {
+    const choosing = id === 'games'; const leaving = picking() && !choosing; $('picker').hidden = !choosing; $('sheet').hidden = choosing; $('proof').hidden = choosing; document.documentElement.classList.toggle('picking', choosing);
+    if (choosing) { pick(); return; }
+    if (leaving) $('who').focus({ preventScroll: true });   // only now can it take focus
     const asked = [...nights, ...sheets].find((n) => n.id === id); if (id && !asked) history.replaceState(null, '', location.pathname);
     night = asked ?? landing(); const i = place(); stop();
     stage = night.sheets ? ASK : done && !night.live ? DONE : unsure(night) ? MORNING : OUT;
-    $('night').value = nights[i].id; $('prev').setAttribute('aria-disabled', i === 0); $('next').setAttribute('aria-disabled', i === nights.length - 1);
+    $('game').textContent = label(nights[i]); $('prev').setAttribute('aria-disabled', i === 0); $('next').setAttribute('aria-disabled', i === nights.length - 1);
     if (stage === ASK) { $('wall').replaceChildren(...night.sheets.map(choice)); paint(); return; }
     const cross = oversold(night); const blind = night.players.filter((p) => p.c == null);
     $('wall').replaceChildren(...known(night).map((p) => item(p, p === cross)), ...blind.map((p) => item(p, false))); mark(); if (wide.matches) document.querySelector('#wall button').click(); paint(); if (stage === DONE) reveal();
@@ -156,17 +165,16 @@ function start({ replays, tonight, season }) {
   let next = false; const go = (id, done = false) => { next = done; if (location.hash.slice(1) === id) { next = false; open(id, done); } else location.hash = id; };
   const show = (n, done) => { go(n.id, done); scrollTo(0, 0); $('who').focus({ preventScroll: true }); };
   const step = (by) => { const n = nights[place() + by]; if (n) go(n.id); };
-  const label = (n) => `${n.live && fresh ? 'Tonight' : past.includes(n) ? `Replay ${day(n.date)}` : day(n.date)}, ${team(n.team)} ${n.home ? 'v' : 'at'} ${team(n.opp)}`;
-  [[fresh ? 'Tonight' : 'Latest sheets', teams], ['This season', season], ['Last season', past]].filter(([, set]) => set.length).forEach(([name, set]) => {
-    const group = el('optgroup'); group.label = name; group.append(...set.map((n) => { const o = el('option', '', label(n)); o.value = n.id; return o; })); $('night').append(group);
-  });
-  $('night').onchange = (e) => go(e.target.value); $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+  const label = (n) => `${n.live && fresh ? 'Tonight' : past.includes(n) ? `Replay ${day(n.date)}` : day(n.date)}, ${matchup(n)}`;
+  drawGames({ teams, season, past, fresh, choose: (n) => show(n) });
+  const leave = () => show(night, stage === DONE);
+  $('night').onclick = () => (picking() ? leave() : go('games')); $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
   $('flip').onclick = () => { if (night.live && stage === OUT) { show({ id: night.parent }); return; } if (stage === DONE) { show(nights[(place() + 1) % nights.length]); return; } stage += 1; scrollTo(0, 0); paint(); if (stage === DONE) reveal(); else stop(); };
-  addEventListener('keydown', (e) => { if (e.target.matches('select') || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+  addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (picking()) { if (e.key === 'Escape') leave(); return; } if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
   $('eg').onclick = () => show(past.find((n) => n.id === first), false); $('worst').onclick = () => show(worst, true); $('am').onclick = () => show(past.find((n) => n.wait != null && n.wait < LATE) ?? past.find((n) => n.wait != null));
   addEventListener('hashchange', () => { open(location.hash.slice(1), next); next = false; });
   tell(tonight);
-  $('loading').hidden = true; document.querySelector('header').hidden = false; $('sheet').hidden = false; $('proof').hidden = false; open(location.hash.slice(1));
+  $('loading').hidden = true; document.querySelector('header').hidden = false; open(location.hash.slice(1));
 }
 // The numbers under "Can you trust the size?", the ball and the live record come from the files the pipeline measured.
 const percent = (x) => `${Math.round(100 * x)}%`;

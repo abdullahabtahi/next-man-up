@@ -19,4 +19,4 @@ jobs:
       - run: uv run ruff format --check nextman tests
       - run: uv run pytest --cov=nextman --cov-fail-under=80
       - run: uv run python -m nextman verify
-      - run: node --check site/names.js
+      - run: node --check site/names.js && node --check site/games.js

@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="names.css">
+<link rel="stylesheet" href="names.css?v=abe05a47">
 </head>
 <body>
-<header hidden><button type="button" id="prev" aria-label="Previous night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><select id="night" aria-label="Choose a night"></select><button type="button" id="next" aria-label="Next night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><strong>Next Man Up</strong></header>
+<header hidden><button type="button" id="prev" aria-label="Previous game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" id="night"><svg class="to" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span id="game"></span><span class="vh">. Choose another game</span><svg class="more-games" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button><button type="button" id="next" aria-label="Next game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><strong>Next Man Up</strong></header>
 <main>
   <noscript><p class="fail">This page needs JavaScript to show the games.</p></noscript>
   <p id="loading" class="fail" hidden>Getting tonight’s games.</p>
@@ -22,6 +22,12 @@
     <p id="key" class="key" role="status"></p>
     <ol id="wall" class="wall" role="list"></ol>
     <button type="button" id="flip" class="flip"></button>
+  </section>
+  <section id="picker" class="games" hidden>
+    <h1 id="facing" tabindex="-1"></h1>
+    <ol id="slate" class="slate" role="list"></ol>
+    <div id="graded"><h2>Graded this season</h2><ol id="gradedlist" class="nights" role="list"></ol></div>
+    <details id="replays"><summary><h2>Last season</h2><span id="replaycount" class="soft"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></summary><ol id="replaylist" class="nights" role="list"></ol></details>
   </section>
   <section id="proof" class="proof" hidden>
     <h2>Why one name is crossed out</h2>
@@ -40,6 +46,7 @@
   </section>
 </main>
 <footer>Next Man Up. <span id="sealed"></span>Last season’s nights are replays, and the example night was picked by hand. It forecasts minutes, not matchups. Data: sportsdataverse, CC BY 4.0. Independent, not affiliated with the NBA or any team.</footer>
-<script src="names.js"></script>
+<script src="games.js?v=25c6b8db"></script>
+<script src="names.js?v=fb724c29"></script>
 </body>
 </html>
