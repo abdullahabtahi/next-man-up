@@ -1,0 +1,9 @@
+2023-24: {'regulars': 10339, 'missing': 674, 'ruled out by midnight': 141, 'listed by midnight': 362}
+2024-25: {'regulars': 10178, 'missing': 847, 'ruled out by midnight': 226, 'listed by midnight': 483}
+2025-26: {'regulars': 9828, 'missing': 782, 'ruled out by midnight': 199, 'listed by midnight': 456}
+
+Of 2303 newly missing regulars:
+  ruled out by midnight 25%
+  listed at all by midnight 56%
+  ruled out later 75%
+Share of prepared sheets whose man ends up out: 7.6%

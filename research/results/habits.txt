@@ -1,0 +1,7 @@
+Cases tested: 3395, 2023-24 to 2025-26
+1. Error cut by knowing the team: 16% [12%, 20%]
+2. Settled two hours before tip, least to most likely fifth: 2%, 8%, 17%, 32%, 48%
+3. First half of a season against the second, rank correlation: 0.69
+4. The same test with team names shuffled: -0.1%
+Forecast under 8%: settled 4% of 1058
+Forecast over 30%: settled 47% of 722
