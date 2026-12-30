@@ -8,7 +8,7 @@ import pytest
 from nextman.features import FEATURES, Recent, available, new_regulars, rows, training_frame
 from nextman.history import load_season, midnight, team_seasons
 
-REAL = Path(__file__).parents[1] / "feasibility" / "dl"
+REAL = Path(__file__).parents[1] / ".cache"
 
 
 def one(season):

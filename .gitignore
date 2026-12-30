@@ -1,15 +1,27 @@
-feasibility/dl/
-feasibility/out/
-feasibility/**/__pycache__/
-.impeccable/
-.claude/
+# Python
+__pycache__/
 .venv/
-.cache/
-.coverage
 .pytest_cache/
 .ruff_cache/
-__pycache__/
-.DS_Store
+.coverage
+
+# Downloaded source data, fetched again by the build
+.cache/
+
+# Written by the daily job just before the site is published
 site/data/tonight.json
 site/data/score.json
 site/data/season.json
+
+# Never commit secrets. This project needs none
+.env*
+*.pem
+*.key
+
+# Working files that are not part of the product
+/private/
+/submission/
+/PRODUCT.md
+.claude/
+.impeccable/
+.DS_Store

@@ -9,7 +9,7 @@ const matchup = (n) => `${team(n.team)} ${n.home ? 'v' : 'at'} ${team(n.opp)}`;
 const ago = (m) => (m < 60 ? `${m} minutes` : [`${Math.floor(m / 60)} ${m < 120 ? 'hour' : 'hours'}`, m % 60 ? `${m % 60} minutes` : ''].filter(Boolean).join(' '));
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 const ROLE = { G: 'guard', F: 'forward', C: 'center', 'G-F': 'guard-forward', 'F-G': 'forward-guard', 'F-C': 'forward-center', 'C-F': 'center-forward' };
-const LATE = 0.08; const EARLY = 0.3;   // chance the team settles it two hours before tip: feasibility/lineupshock/out/settle_break.txt
+const LATE = 0.08; const EARLY = 0.3;   // chance the team settles it two hours before tip: research/results/habits.txt
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wide = matchMedia('(min-width: 900px)');   // room for one name's sentence beside the list
 const extra = (p) => (p.up === false ? Math.min(RISE - 1, p.a - p.u) : p.a - p.u);   // 4.6 extra is not 5

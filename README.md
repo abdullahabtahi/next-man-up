@@ -4,7 +4,7 @@
 
 An assistant coach hears that tonight's opponent has lost its star. He has minutes to brief his staff. Next Man Up shows him one thing: the names, sized by how likely each man is to play a lot more.
 
-![Three screens: the answer, the detail behind one name, and what really happened](design/shots/live.png)
+![Three screens: the answer, the detail behind one name, and what really happened](docs/images/live.png)
 
 - **Bigger name:** better chance of 5+ extra minutes tonight.
 - **Crossed out:** past games oversell him.
@@ -19,7 +19,7 @@ An assistant coach hears that tonight's opponent has lost its star. He has minut
 
 ## The finding
 
-Many tools answer this with a "with or without" split: how a teammate did in past games the star missed. **When those games promise 9 extra minutes, he gets 4** (compared with games the star played). We checked 1,380 cases since 2023-24.
+Many tools answer this with a "with or without" split: how a teammate did in past games the star missed. **When those games promise 9 extra minutes, he gets 4** (compared with games the star played). We checked 1,383 cases since 2023-24.
 
 ## How good is it?
 
@@ -41,12 +41,12 @@ The sizes are honest on average: names we give 48% come through 51% of the time,
 - With one regular out, names come through a little less than they look (up to 6 points). With two or more out at once, more than they look (up to 13 points).
 - A typical minutes forecast misses by 5.2 minutes. The plain ten-game average misses by 5.8.
 - The ball goes to the right man 59% of the time, or 75% when he plays: at midnight we cannot know who else will sit.
-- About 3 in 4 newly missing regulars are ruled out after midnight ([count](feasibility/lineupshock/out/midnight.txt)). That is why every regular gets a sheet, and why a sheet can still list a man who is ruled out later.
+- About 3 in 4 newly missing regulars are ruled out after midnight ([count](research/results/midnight.txt)). That is why every regular gets a sheet, and why a sheet can still list a man who is ruled out later.
 - It lists only men with regular recent minutes. In 31% of absences the biggest jump came from someone not listed.
 - It forecasts minutes, not matchups.
 - No coach has tested it yet.
 
-Every number here and on the site comes from [`data/evidence.json`](data/evidence.json), except the 9, the 4 and the 1,380 cases, which come from [`feasibility/lineupshock/splits.py`](feasibility/lineupshock/splits.py), and the midnight count linked above.
+Every number here and on the site comes from [`data/evidence.json`](data/evidence.json), except the 9, the 4 and the 1,383 cases, which come from [`research/splits.py`](research/splits.py), and the midnight count linked above.
 
 ## How it works
 
@@ -62,7 +62,18 @@ public data -> checks -> features -> forecast -> checks -> sealed ledger -> stat
 - **Forecasts are sealed before tip-off** in a [hash-chained ledger](ledger/README.md), then graded automatically. Misses count like hits.
 - **Bad or late data stops the build.** The site keeps the last good sheets and shows their date.
 
-The design, its limits and the ideas that failed are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PLAN.md](docs/PLAN.md).
+The design, its limits and the ideas that failed are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## What is where
+
+| Folder | What it holds |
+|---|---|
+| [`nextman/`](nextman) | The pipeline: fetch, check, forecast, seal, grade |
+| [`site/`](site) | The page. Plain HTML, CSS and JavaScript, no build step |
+| [`ledger/`](ledger) | Every sealed forecast, one file a day |
+| [`data/`](data) | Frozen past seasons and the measured evidence |
+| [`research/`](research) | Short scripts that repeat the claims above |
+| [`tests/`](tests) | Tests, plus 58 known mistakes put back on purpose to prove the tests catch them |
 
 ## Run it
 
@@ -84,8 +95,16 @@ uv run python -m nextman score
 uv run python -m http.server -d site 8000
 ```
 
-Tests: `uv run pytest`. Rebuild the evidence from raw data: `uv run python -m nextman freeze`.
+Then open http://localhost:8000.
 
-## Credits
+- Tests: `uv run pytest`
+- Check the ledger: `uv run python -m nextman verify`
+- Rebuild the evidence from raw data: `uv run python -m nextman freeze`
 
-Data: [sportsdataverse](https://github.com/sportsdataverse), CC BY 4.0, originally published by NBA.com. Type: Sofia Sans, SIL Open Font License. Independent and non-commercial. Not affiliated with, or endorsed by, the NBA or any team.
+## Related work
+
+A November 2026 preprint, [Who Fills the Gap?](https://arxiv.org/abs/2611.34688) (Guan and Zhou), studies the same question. It finds that teammates with a similar role play slightly more, with no measurable gain in forecast accuracy.
+
+## Licence and credits
+
+Code: [MIT](LICENSE). Data: [sportsdataverse](https://github.com/sportsdataverse), CC BY 4.0, originally published by NBA.com. Type: Sofia Sans, [SIL Open Font License](site/fonts/OFL.txt). Independent and non-commercial. Not affiliated with, or endorsed by, the NBA or any team.

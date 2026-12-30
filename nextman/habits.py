@@ -1,4 +1,4 @@
-"""When does a team settle a Questionable regular? Evidence: feasibility/lineupshock/settle_asof.py."""
+"""When does a team settle a Questionable regular? Evidence: research/habits.py."""
 
 import numpy as np
 import pandas as pd

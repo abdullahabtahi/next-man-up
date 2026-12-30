@@ -18,7 +18,6 @@ addopts = "-q"
 
 [tool.ruff]
 line-length = 110
-extend-exclude = ["feasibility", "design"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "PTH", "RUF"]
