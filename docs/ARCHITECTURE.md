@@ -43,7 +43,7 @@ flowchart LR
 | `features.py` | One function builds features for training **and** tonight | It matched an independent first version on 7,847 of 7,847 rows of a real season |
 | `frozen.py`, `data/` | Past seasons and the measured evidence, frozen in the repository | No upstream change can move the model or the numbers |
 | `model.py` | Chance of 5+ extra minutes, minutes, likely range | Small scikit-learn models, trained in seconds on each run. A plain logistic regression does [as well](../research/results/rivals.txt), so nothing bigger was tried |
-| `marks.py`, `habits.py` | Don't chase, has the ball, what he does, when a team decides | Simple rules, each tested |
+| `marks.py`, `habits.py` | Which promise to cross out, who has the ball, what he does, when a team decides | Simple rules, each tested |
 | `tonight.py` | A sheet for every regular, and a reason for every game without one | |
 | `ledger.py` | Append-only record; each entry holds the hash of the one before | |
 | `score.py` | Grade every sheet whose man really sat | The rule is sealed with the forecast |

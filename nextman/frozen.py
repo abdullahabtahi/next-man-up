@@ -41,7 +41,7 @@ def ball_calls(season: Season) -> pd.DataFrame:
 
 
 def chased(season: Season, tested: pd.DataFrame) -> pd.DataFrame:
-    """Every name we would have crossed out: past games say 5+ minutes more than the forecast."""
+    """Every man whose promise we would have crossed out: past games say 5+ minutes more than the forecast."""
     found = []
     for team in team_seasons(season):
         his = tested[(tested.team == team.team) & (tested.season == season.year)]

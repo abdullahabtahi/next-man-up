@@ -1,4 +1,4 @@
-"""The marks beside a name: don't chase, has the ball, what he does."""
+"""The marks beside a name: a promise we don't believe, has the ball, what he does."""
 
 import numpy as np
 import pandas as pd

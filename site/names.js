@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const RISE = 5;   // extra minutes that count as "a lot more"
-const FAR = 5;    // past games this far above our forecast get the name crossed out
+const FAR = 5;    // past games this far above our forecast get their number crossed out
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
 const surname = (n) => n.replace(/ (Jr\.|Sr\.|I{2,3}|IV)$/, '').split(' ').slice(1).join(' ') || n;
 const day = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -73,12 +73,12 @@ function start({ replays, tonight, season }) {
   const men = () => (night.sheets ? night.sheets.map((s) => ({ n: s.star })) : night.players);
   const shown = (p) => (men().filter((q) => surname(q.n) === surname(p.n)).length > 1 ? p.n.replace(/ (Jr\.|Sr\.|I{2,3}|IV)$/, '') : surname(p.n));
   function item(p, cross) {
-    const li = el('li', [cross && 'cross', p.c == null && 'blind', rose(p) && 'rose'].filter(Boolean).join(' '));
+    const li = el('li', [p.c == null && 'blind', rose(p) && 'rose'].filter(Boolean).join(' '));
     li.dataset.n = p.n; li.dataset.x = extra(p); li.style.setProperty('--c', p.c ?? 0.17); li.style.setProperty('--len', shown(p).length);
     const b = el('button', 'name'); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
     b.append(el('span', 'nm', shown(p)), el('span', 'vh', p.c == null ? ', no forecast' : `, ${Math.round(p.c * 100)}% chance of ${RISE} or more extra minutes`));
     if (p.ball) b.append(el('span', 'tag ball'));
-    if (cross) b.append(el('span', 'tag before', 'don’t chase'));
+    if (cross) { const said = el('span', 'tag before'); said.append(el('span', 'vh', ', '), 'past games say ', el('s', '', p.s), el('span', 'vh', ' minutes, which we don’t believe')); b.append(said); }
     if (p.c == null) b.append(el('span', 'tag before', 'can’t say'));
     b.append(el('span', 'tag after', p.c == null ? `played ${p.a}` : signed(p)));
     const more = el('div', 'more'); more.hidden = true; more.append(el('p', '', detail(p, cross)));

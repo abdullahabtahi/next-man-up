@@ -7,7 +7,7 @@ An assistant coach hears that tonight's opponent has lost its star. He has minut
 ![Three screens: the answer, the detail behind one name, and what really happened](docs/images/live.png)
 
 - **Bigger name:** better chance of 5+ extra minutes tonight.
-- **Crossed out:** past games oversell him.
+- **Crossed-out number:** what past games promise him, when we don't believe it. The line is through the promise, never the man.
 - **Orange ball:** the man left who usually runs the offense.
 - **What happened?** The lights go out, and only the men who came through light up. Our misses are shown the same way.
 
