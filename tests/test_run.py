@@ -1,6 +1,7 @@
 import io
 import json
 import urllib.error
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -205,3 +206,29 @@ def test_ball_calls_are_right_only_when_he_led_his_team(season, monkeypatch):
     assert frozen.ball_calls(season).right.all()
     monkeypatch.setattr(marks, "has_the_ball", lambda team, i, out: int(team.load[i].argmin()))
     assert not frozen.ball_calls(season).right.any()
+
+
+def test_missing_season_files_cost_the_habits_line_not_the_sheets(offline, monkeypatch, capsys):
+    """Only rosters are essential. The rest of the season's tidy files often arrive late."""
+    asked = []
+
+    def fetch(folder, seasons, *, refresh=False, kinds):
+        asked.append(kinds)
+        if "reports" in kinds:
+            raise sources.NotYet("not published yet")
+        return []
+
+    monkeypatch.setattr(sources, "fetch", fetch)
+    assert run.build(DAY, offline / "ledger", clock=lambda: MORNING)["forecast"]["sheets"]
+    assert "team habits use past seasons only" in capsys.readouterr().out
+    assert asked[:2] == [("rosters",), ("rosters",)]
+
+
+def test_a_postponed_early_game_does_not_end_the_wait():
+    games = pd.DataFrame(
+        {
+            "tip_utc": pd.to_datetime(["2025-01-08T18:00Z", "2025-01-09T00:00Z"]),
+            "postponed": [True, False],
+        }
+    )
+    assert run.first_tip(SimpleNamespace(games=games)) == pd.Timestamp("2025-01-09T00:00Z")

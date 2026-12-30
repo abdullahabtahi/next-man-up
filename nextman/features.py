@@ -46,7 +46,7 @@ def new_regulars(recent: Recent, out: np.ndarray) -> np.ndarray:
     return np.flatnonzero(out & (recent.usual >= REGULAR) & (recent.last > 0))
 
 
-def rows(team: TeamSeason, i: int, out: np.ndarray, who: np.ndarray, position: np.ndarray) -> np.ndarray:
+def rows(team: TeamSeason, i: int, out: np.ndarray, who: np.ndarray, same: np.ndarray) -> np.ndarray:
     """One row per man in `who`, given everyone marked out before game i."""
     recent = Recent.before(team, i)
     usual, regular = recent.usual, out & (recent.usual >= REGULAR)
@@ -64,7 +64,7 @@ def rows(team: TeamSeason, i: int, out: np.ndarray, who: np.ndarray, position: n
                 recent.played[k],
                 i,
                 usual[regular].sum(),
-                usual[regular & (position == position[k])].sum(),
+                usual[regular & same[k]].sum(),
                 usual[out].sum(),
                 past[games].mean() if games.sum() >= 2 else usual[k],
                 games.sum(),
@@ -75,8 +75,10 @@ def rows(team: TeamSeason, i: int, out: np.ndarray, who: np.ndarray, position: n
     return np.array(made, dtype=float).reshape(-1, len(FEATURES))
 
 
-def letters(team: TeamSeason, position: dict[int, str]) -> np.ndarray:
-    return np.array([(position.get(int(p)) or "U")[0] for p in team.players])
+def alike(team: TeamSeason, position: dict[int, str]) -> np.ndarray:
+    """Which men share a position. A forward-center stands in for a center, and for a forward."""
+    plays = [set((position.get(int(p)) or "").split("-")) - {""} for p in team.players]
+    return np.array([[bool(a & b) for b in plays] for a in plays])
 
 
 def training_frame(season: Season, position: dict[int, str] | None = None) -> pd.DataFrame:
@@ -86,7 +88,7 @@ def training_frame(season: Season, position: dict[int, str] | None = None) -> pd
     final = status_at(season.reports, season.reports.tip)
     parts = []
     for team in team_seasons(season):
-        group = letters(team, position)
+        same = alike(team, position)
         for i in range(WINDOW, len(team.games)):
             game, recent = team.games[i], Recent.before(team, i)
             early = np.array([known.get((game, int(p))) == "Out" for p in team.players])
@@ -97,7 +99,7 @@ def training_frame(season: Season, position: dict[int, str] | None = None) -> pd
                 who = available(recent, out)
                 if len(who) < 5:
                     continue
-                part = pd.DataFrame(rows(team, i, out, who, group), columns=FEATURES)
+                part = pd.DataFrame(rows(team, i, out, who, same), columns=FEATURES)
                 part.insert(0, "actual", team.minutes[i, who])
                 part.insert(0, "player", team.players[who])
                 part.insert(0, "star", team.players[star])

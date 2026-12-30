@@ -46,10 +46,19 @@ def test_each_method_is_judged_on_its_own_three_names():
     ]
     sheet = pd.DataFrame(
         [{"game": "g", "team": 1, "star": 9, "date": "d", "chance": c, "over_usual": p, "over_with_star": p,
-          "usual": float(u), "actual": u + gain} for c, p, u, gain in men])  # fmt: skip
+          "usual": float(u), "last1": u, "actual": u + gain} for c, p, u, gain in men])  # fmt: skip
     caught = compare.picks(sheet).iloc[0]
     assert (caught.ours, caught.past_games, caught.least_used) == (1, 0, 0)
     assert compare.edge(compare.picks(sheet), "past_games") == [1.0, 1.0, 1.0]
+
+
+def test_the_fair_rival_skips_men_who_sat_out_last_time():
+    men = [(8, 0, 0), (9, 0, 0), (10, 0, 0), (20, 20, 9), (21, 21, 0), (22, 22, 0)]  # usual, last game, gain
+    sheet = pd.DataFrame(
+        [{"game": "g", "team": 1, "star": 9, "date": "d", "chance": 0.5, "over_usual": 0, "over_with_star": 0,
+          "usual": float(u), "last1": float(last), "actual": u + gain} for u, last, gain in men])  # fmt: skip
+    caught = compare.picks(sheet).iloc[0]
+    assert (caught.least_used, caught.least_used_active) == (0, 1)
 
 
 def test_ties_are_settled_by_the_average_of_many_draws_not_one_lucky_draw():

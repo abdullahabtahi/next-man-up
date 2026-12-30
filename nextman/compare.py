@@ -73,9 +73,10 @@ def caught(score: np.ndarray, hit: np.ndarray, rng: np.random.Generator) -> floa
 def picks(tested: pd.DataFrame) -> pd.DataFrame:
     """For each absence, how likely each method's three names were to include one who came through."""
     rng = np.random.default_rng(0)
-    table = tested.assign(hit=came_through(tested), least=-tested.usual)
+    sat_out = tested.last1 == 0  # a fair rival skips men who did not play last time
+    table = tested.assign(hit=came_through(tested), least=-tested.usual, active=-tested.usual - 99 * sat_out)
     ways = {"ours": "chance", "past_games": "over_usual", "past_games_with_star": "over_with_star",
-            "least_used": "least"}  # fmt: skip
+            "least_used": "least", "least_used_active": "active"}  # fmt: skip
     rows = []
     for _, sheet in table.groupby(NIGHT):
         hit = sheet.hit.to_numpy()
@@ -105,14 +106,22 @@ def summary(tested: pd.DataFrame, listed: pd.DataFrame) -> dict:
         "ours": round(float(table.ours.mean()), 5),
         "past_games": round(float(table[best].mean()), 5),
         "least_used": round(float(table.least_used.mean()), 5),
+        "least_used_active": round(float(table.least_used_active.mean()), 5),
         "lead_over_past_games": edge(table, best),
         "lead_over_least_used": edge(table, "least_used"),
+        "lead_over_least_used_active": edge(table, "least_used_active"),
         "one_regular_out": {
             **{
                 way: round(float(alone[name].mean()), 5)
-                for way, name in (("ours", "ours"), ("past_games", best), ("least_used", "least_used"))
+                for way, name in (
+                    ("ours", "ours"),
+                    ("past_games", best),
+                    ("least_used", "least_used"),
+                    ("least_used_active", "least_used_active"),
+                )
             },
             "lead_over_least_used": edge(alone, "least_used"),
+            "lead_over_least_used_active": edge(alone, "least_used_active"),
         },
         "biggest_riser_was_listed": round(float(listed.biggest_listed.mean()), 5),
         "someone_unlisted_came_through": round(float(listed.missed_one.mean()), 5),

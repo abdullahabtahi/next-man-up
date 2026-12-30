@@ -92,12 +92,16 @@ def _keep(kind: str, season: int, url: str, path: Path, *, refresh: bool) -> Sou
     return Source(kind, season, url, hashlib.sha256(body).hexdigest(), len(body), stamp)
 
 
-def fetch(folder: Path, seasons: range | list[int], *, refresh: bool = False) -> list[Source]:
+def fetch(
+    folder: Path, seasons: range | list[int], *, refresh: bool = False, kinds: tuple[str, ...] = tuple(KINDS)
+) -> list[Source]:
     """The tidy season files. Used for past seasons and for slow-moving facts such as positions."""
     return [
-        _keep(kind, year, f"{BASE}/{name}_{year}.parquet", path_for(folder, kind, year), refresh=refresh)
+        _keep(
+            kind, year, f"{BASE}/{KINDS[kind]}_{year}.parquet", path_for(folder, kind, year), refresh=refresh
+        )
         for year in seasons
-        for kind, name in KINDS.items()
+        for kind in kinds
     ]
 
 

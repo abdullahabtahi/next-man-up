@@ -1,0 +1,7 @@
+At least one of three names came through, over 2285 absences, 2023-24 to 2025-26
+
+Our model                                   78.5%
+Logistic regression, same 12 inputs         78.0%   our lead +0.5 [-0.7, +1.6]
+Logistic regression, 4 inputs               77.4%   our lead +1.1 [-0.1, +2.4]
+Least used, among men who played last game  74.9%   our lead +3.6 [+2.2, +5.1]
+Least used                                  72.0%   our lead +6.5 [+4.7, +8.3]

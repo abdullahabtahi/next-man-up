@@ -1,11 +1,12 @@
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from nextman.features import FEATURES, Recent, available, new_regulars, rows, training_frame
+from nextman.features import FEATURES, Recent, alike, available, new_regulars, rows, training_frame
 from nextman.history import load_season, midnight, team_seasons
 
 REAL = Path(__file__).parents[1] / ".cache"
@@ -19,7 +20,7 @@ def test_nothing_from_tonight_or_later_changes_a_feature(season):
     team, i = one(season), 20
     out = np.zeros(len(team.players), bool)
     out[0] = True
-    who, group = available(Recent.before(team, i), out), np.array(["G"] * len(team.players))
+    who, group = available(Recent.before(team, i), out), np.ones((len(team.players),) * 2, bool)
     scrambled = team.minutes.copy()
     scrambled[i:] = np.random.default_rng(1).integers(0, 48, scrambled[i:].shape)
     before = rows(team, i, out, who, group)
@@ -69,7 +70,8 @@ def test_eligibility_and_role_features_are_what_they_say(season):
     minutes = np.zeros_like(team.minutes[:, :6])
     minutes[:i] = [30, 28, 20, 12, 8, 30]
     minutes[i - 1, 5] = 0  # a regular who already missed the last game
-    small, group = replace(team, minutes=minutes, players=np.arange(6)), np.array(list("GFGFGC"))
+    small = replace(team, minutes=minutes, players=np.arange(6))
+    group = alike(small, dict(enumerate("GFGFGC")))
     out = np.array([True, False, False, False, False, True])
     recent = Recent.before(small, i)
     assert list(available(recent, out)) == [1, 2, 3]  # eight minutes a game is too few
@@ -88,8 +90,16 @@ def test_one_past_game_without_him_is_not_enough_to_claim_anything(season):
     minutes[5] = [0, 40, 40]
     small, who = replace(team, minutes=minutes, players=np.arange(3)), np.array([1])
     out = np.array([True, False, False])
-    one_game = pd.DataFrame(rows(small, i, out, who, np.array(list("GGG"))), columns=FEATURES)
+    one_game = pd.DataFrame(rows(small, i, out, who, np.ones((3, 3), bool)), columns=FEATURES)
     assert (one_game.without_n[0], one_game.without_avg[0]) == (1, one_game.usual[0])
     minutes[6] = [0, 36, 40]
-    two_games = pd.DataFrame(rows(small, i, out, who, np.array(list("GGG"))), columns=FEATURES)
+    two_games = pd.DataFrame(rows(small, i, out, who, np.ones((3, 3), bool)), columns=FEATURES)
     assert (two_games.without_n[0], two_games.without_avg[0]) == (2, 38)
+
+
+def test_a_forward_center_shares_a_position_with_a_center_and_a_forward():
+    team = SimpleNamespace(players=np.array([1, 2, 3, 4, 5]))
+    same = alike(team, {1: "C", 2: "F-C", 3: "F", 4: "G", 5: ""})
+    assert same[0].tolist() == [True, True, False, False, False]
+    assert same[1].tolist() == [True, True, True, False, False]
+    assert not same[4].any()  # an unknown position matches nobody

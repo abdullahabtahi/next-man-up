@@ -49,14 +49,23 @@ def commit() -> str:
     return found.stdout.strip() or "unknown"
 
 
-def with_this_season(answered: pd.DataFrame, season: int) -> pd.DataFrame:
-    """Teams change habits, so add this season's settled cases. They lag a day, which is fine here."""
+def with_this_season(
+    answered: pd.DataFrame, season: int, *, refresh: bool
+) -> tuple[pd.DataFrame, list[sources.Source]]:
+    """Teams change habits, so add this season's settled cases. Useful, never needed: a late or missing
+    file must not cost anyone tonight's sheets."""
     try:
+        used = sources.fetch(CACHE, [season], refresh=refresh, kinds=("reports", "schedule", "logs"))
         recent = habits.with_answers(load_season(CACHE, season))
-    except (OSError, ContractError) as problem:
+    except (OSError, ContractError, sources.SourceError) as problem:
         say(f"team habits use past seasons only: {problem}")
-        return answered
-    return pd.concat([answered, recent], ignore_index=True)
+        return answered, []
+    return pd.concat([answered, recent], ignore_index=True), used
+
+
+def first_tip(slate: live.Slate) -> pd.Timestamp:
+    """A postponed game starts no clock."""
+    return slate.games.tip_utc[~slate.games.postponed].min()
 
 
 def right_now() -> pd.Timestamp:
@@ -70,12 +79,14 @@ def build(day: str, folder: Path = LEDGER, *, clock: Clock = right_now, refresh:
         return None
     season = season_of(day)
     used = sources.fetch_daily(CACHE, season, day, refresh=refresh)
-    used += sources.fetch(CACHE, [season - 1]) + sources.fetch(CACHE, [season], refresh=refresh)
+    used += sources.fetch(CACHE, [season - 1], kinds=("rosters",))
+    used += sources.fetch(CACHE, [season], refresh=refresh, kinds=("rosters",))
     slate = live.load_slate(CACHE, season, day)
-    if (behind := tonight.waiting(slate)) and clock() < slate.games.tip_utc.min() - PATIENCE:
+    if (behind := tonight.waiting(slate)) and clock() < first_tip(slate) - PATIENCE:
         raise sources.NotYet(f"last box score missing or partial: {', '.join(behind)}")
     models, answered, hashes = frozen.load()
-    forecast = tonight.build(slate, models, with_this_season(answered, season))
+    answered, extra = with_this_season(answered, season, refresh=refresh)
+    forecast = tonight.build(slate, models, answered)
     sealed_at = clock()  # read last, so the stamp is never earlier than the forecast
     forecast["sheets"], late = tonight.started(forecast["sheets"], sealed_at)
     forecast["skipped"] += late
@@ -83,7 +94,7 @@ def build(day: str, folder: Path = LEDGER, *, clock: Clock = right_now, refresh:
         "sealed_at": sealed_at.isoformat(),
         "code": commit(),
         "learned_from": {"seasons": list(models.seasons), **hashes},
-        "inputs": sources.as_records(used),
+        "inputs": sources.as_records(used + extra),
         "grading": tonight.GRADING,
     }
     entry = ledger.seal(folder, forecast, record)

@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from nextman import contracts
-from nextman.history import load_season, midnight, plays, status_at, team_seasons, tip_times
+from nextman.history import load_rosters, load_season, midnight, plays, status_at, team_seasons, tip_times
 from tests.conftest import write_season
 
 
@@ -62,3 +62,10 @@ def test_free_throws_count_toward_the_plays_a_man_ends():
 def test_the_cutoff_is_half_past_midnight(season):
     tip = pd.DataFrame({"tip": pd.to_datetime(["2025-01-08 19:00", "2025-01-08 12:00"])})
     assert midnight(tip).tolist() == [pd.Timestamp("2025-01-08 00:30")] * 2
+
+
+def test_positions_never_come_from_a_later_season(tmp_path):
+    for year, team in ((2025, 1), (2027, 2)):
+        roster = pd.DataFrame({"player_id": [year], "team_id": [team], "num": ["1"], "position": ["G"]})
+        roster.to_parquet(tmp_path / f"rosters_{year}.parquet")
+    assert load_rosters(tmp_path, 2026).player.tolist() == [2025]

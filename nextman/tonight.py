@@ -7,7 +7,7 @@ import pandas as pd
 
 from nextman import habits, marks
 from nextman.contracts import ContractError
-from nextman.features import REGULAR, WINDOW, Recent, available, letters, rows
+from nextman.features import REGULAR, WINDOW, Recent, alike, available, rows
 from nextman.history import TeamSeason, positions, status_at, team_seasons
 from nextman.live import Slate, waiting_for_box_score
 from nextman.model import Models
@@ -51,7 +51,7 @@ def context(slate: Slate, models: Models, answered: pd.DataFrame) -> Context:
 
 def _names(ctx: Context, team: TeamSeason, i: int, out: np.ndarray, star: int) -> list[dict]:
     who, day = available(Recent.before(team, i), out), ctx.slate.day
-    guess = ctx.models.predict(rows(team, i, out, who, letters(team, ctx.position)))
+    guess = ctx.models.predict(rows(team, i, out, who, alike(team, ctx.position)))
     recent, ball = Recent.before(team, i), marks.has_the_ball(team, i, out)
     listed = []
     for k, g in zip(who, guess.itertuples(), strict=True):

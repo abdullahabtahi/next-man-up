@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from nextman import compare, frozen, habits, marks, model
-from nextman.features import Recent, available, letters, rows
+from nextman.features import Recent, alike, available, rows
 from nextman.history import Season, TeamSeason, load_season, midnight, positions, status_at, team_seasons
 
 YEAR = 2026
@@ -24,7 +24,7 @@ def players(
     season: Season, team: TeamSeason, i: int, out: np.ndarray, star: int, models: model.Models, facts: dict
 ) -> list[dict]:
     who, date = available(Recent.before(team, i), out), pd.Timestamp(team.dates[i])
-    guess = models.predict(rows(team, i, out, who, letters(team, facts["position"])))
+    guess = models.predict(rows(team, i, out, who, alike(team, facts["position"])))
     recent, ball = Recent.before(team, i), marks.has_the_ball(team, i, out)
     known = []
     for k, g in zip(who, guess.itertuples(), strict=True):

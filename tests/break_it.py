@@ -32,7 +32,7 @@ MISTAKES = [
     ("late games kept", "tonight", "<= now}", "< now - pd.Timedelta(hours=5)}"),
     ("reported inverted", "tonight", "\"reported\": team.team not in", "\"reported\": team.team in"),
     ("eligibility 5", "features", "(recent.usual >= 10))", "(recent.usual >= 5))"),
-    ("position inverted", "features", "position == position[k]", "position != position[k]"),
+    ("position inverted", "features", "regular & same[k]", "regular & ~same[k]"),
     ("without needs 1", "features", "games.sum() >= 2", "games.sum() >= 1"),
     ("new_all counts all", "features", "usual[new].sum()", "usual[out].sum()"),
     ("new ignores last", "features", "new = out & (recent.last > 0)", "new = out"),

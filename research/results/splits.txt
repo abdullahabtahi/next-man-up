@@ -3,6 +3,7 @@ Cases with a split to read: 5816. Data to 2026-12-26.
 When past games promise 5+ extra minutes:
   any history: 1383 cases, promised +8.8, got +3.9 [+3.5, +4.3], reached the promise 28%
   5+ games behind it: 536 cases, promised +7.9, got +4.5 [+3.9, +5.1], reached the promise 33%
+  resting on only one or two past games: 42%
   2023-24: promised +8.7, got +3.7
   2024-25: promised +8.8, got +3.9
   2025-26: promised +8.6, got +4.1

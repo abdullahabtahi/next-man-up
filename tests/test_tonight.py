@@ -66,7 +66,8 @@ def test_games_that_have_begun_are_split_off(forecast):
 
 
 def test_the_forecast_can_be_sealed_as_it_is(forecast, tmp_path):
-    entry = ledger.seal(tmp_path, forecast, {"sealed_at": MORNING.isoformat()})
+    made = {"sealed_at": MORNING.isoformat(), "code": "c", "learned_from": {}, "inputs": [], "grading": "g"}
+    entry = ledger.seal(tmp_path, forecast, made)
     assert json.loads(json.dumps(entry)) == entry
 
 

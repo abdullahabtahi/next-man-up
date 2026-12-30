@@ -79,6 +79,7 @@ def main() -> None:
             f"  {name}: {len(some)} cases, promised {some.promised.mean():+.1f}, "
             f"got {some.got.mean():+.1f} [{low:+.1f}, {high:+.1f}], reached the promise {reached:.0%}"
         )
+    print(f"  resting on only one or two past games: {(promised.games <= 2).mean():.0%}")
     for year, some in promised.groupby("season"):
         print(f"  {year - 1}-{year % 100}: promised {some.promised.mean():+.1f}, got {some.got.mean():+.1f}")
     deep = rows[rows.games >= 5]

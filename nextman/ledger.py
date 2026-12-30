@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 START = "0" * 64
+NEEDED = {"day", "previous", "sealed_at", "code", "learned_from", "inputs", "grading", "forecast", "hash"}
 
 
 class LedgerError(ValueError):
@@ -29,7 +30,10 @@ def fingerprint(entry: dict) -> str:
 
 
 def when(text: str) -> datetime:
-    return datetime.fromisoformat(text)
+    moment = datetime.fromisoformat(text)
+    if moment.tzinfo is None:
+        raise LedgerError(f"{text}: a time without a zone proves nothing")
+    return moment
 
 
 def entries(folder: Path) -> list[dict]:
@@ -77,6 +81,8 @@ def chain(seen: list[dict]) -> list[dict]:
     previous, clock, last = START, "", ""
     for entry in seen:
         day = entry["day"]
+        if missing := NEEDED - entry.keys():
+            raise LedgerError(f"{day}: does not say its {', '.join(sorted(missing))}")
         if entry["previous"] != previous:
             raise LedgerError(f"{day}: does not follow the entry before it")
         if fingerprint(entry) != entry["hash"]:

@@ -38,7 +38,10 @@ def plays(shots: pd.Series, free_throws: pd.Series, turnovers: pd.Series, assist
 
 
 def tip_times(date: pd.Series, clock: pd.Series) -> pd.Series:
-    """The report writes 07:30 (ET) without am or pm. Noon is noon; 11:00 is an 11pm tip out west."""
+    """The report writes 07:30 (ET) without am or pm. Noon is noon; 11:00 is an 11pm tip out west.
+
+    shortcut: a morning game abroad (one in 2026-27) reads as evening here. Tonight's sheets use exact times.
+    """
     parts = clock.str.extract(r"(\d+):(\d+)").astype(float)
     hour = np.where(parts[0] == 12, 12, parts[0] + 12)
     return pd.to_datetime(date) + pd.to_timedelta(hour * 60 + parts[1], unit="m")
@@ -100,9 +103,9 @@ def load_season(folder: Path, year: int) -> Season:
 
 
 def load_rosters(folder: Path, year: int) -> pd.DataFrame:
-    """Some seasons lack whole teams, so positions fall back to the nearest season that has the player."""
+    """Some seasons lack whole teams, so positions fall back to the season before. Never to a later one."""
     frames = []
-    for distance, other in enumerate((year, year - 1, year + 1)):
+    for distance, other in enumerate((year, year - 1)):
         path = path_for(folder, "rosters", other)
         if path.exists():
             raw = pd.read_parquet(path)
