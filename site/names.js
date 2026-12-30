@@ -67,7 +67,7 @@ function start({ replays, tonight, season }) {
     const who = `${p.n}${ROLE[p.pos] ? `, ${ROLE[p.pos]}` : ''}.`;
     if (p.c == null) return `${who} Just back or rarely used, so we can’t say.${does(p.x)}`;
     const mark = p.ball ? ' Of those left, he usually shoots and creates the most.' : cross ? ` Past games without ${surname(night.star)} say ${p.s}, from ${p.k} ${p.k === 1 ? 'game' : 'games'}. We don’t buy it.` : '';
-    return `${who} Usually ${p.u} minutes. Tonight about ${p.e}, likely ${p.lo} to ${p.hi}.${mark}${does(p.x)}`;
+    return `${who} ${Math.round(p.c * 100)}% chance of ${RISE}+ extra minutes. Usually ${p.u}. Tonight about ${p.e}, likely ${p.lo} to ${p.hi}.${mark}${does(p.x)}`;
   }
   // Two Currys on one team need their first names.
   const men = () => (night.sheets ? night.sheets.map((s) => ({ n: s.star })) : night.players);
@@ -93,9 +93,9 @@ function start({ replays, tonight, season }) {
     if (s.status && s.status !== 'Available') b.append(el('span', 'tag', s.status.toLowerCase()));
     b.onclick = () => show(s); li.append(b); return li;
   }
+  const unlisted = () => (night.off ? ` The biggest jump was not on our list: ${night.off.n}, ${night.off.x} extra.` : '');
   function verdict() {
-    const k = known(night); const up = k.filter(rose).sort((a, b) => extra(b) - extra(a));
-    const off = night.off ? ` The biggest jump was not on our list: ${night.off.n}, ${night.off.x} extra.` : '';
+    const k = known(night); const up = k.filter(rose).sort((a, b) => extra(b) - extra(a)); const off = unlisted();
     if (!up.length) return `None of our names played ${RISE} or more extra minutes.${off}`;
     if (rose(k[0])) return `Our biggest name came through: ${shown(k[0])}, ${extra(k[0])} extra minutes.${off}`;
     const did = shown(up[0]);
@@ -137,7 +137,7 @@ function start({ replays, tonight, season }) {
     const title = stage === ASK ? `Who is out${fresh ? ' tonight' : ''}?` : healthy ? `Without ${night.star}` : `${night.star} is ${stage === MORNING ? (night.status ?? 'questionable').toLowerCase() : 'out'}.`;
     $('who').textContent = title; document.title = `${title} ${game} | Next Man Up`; $('wait').textContent = stage === ASK ? '' : advice();
     const size = `${stage === MORNING ? 'If he sits: bigger' : 'Bigger'} name, better chance of ${RISE}+ extra minutes.`;
-    $('key').replaceChildren(...(stage === ASK ? [`${game}, ${night.tip} ET. Tap him, and see who to prepare for.${night.sheets.some((s) => s.reported === false) ? ` The ${team(night.team)} had not filed their injury report by midnight, so others may be out too.` : ''}`] : stage === DONE ? [mine() ? '' : `${night === worst ? 'Our worst miss. ' : ''}${verdict()}`] : [size, ...(stage === OUT ? [el('span', 'hint', ' Tap one for details.')] : [])]));
+    $('key').replaceChildren(...(stage === ASK ? [`${game}, ${night.tip} ET. Tap him, and see who to prepare for.${night.sheets.some((s) => s.reported === false) ? ` The ${team(night.team)} had not filed their injury report by midnight, so others may be out too.` : ''}`] : stage === DONE ? [`${night === worst ? 'Our worst miss. ' : ''}${mine() ? unlisted() : verdict()}`.trim()] : [size, ...(stage === OUT ? [el('span', 'hint', ' Tap one for details.')] : [])]));
     const ball = document.querySelector('.ball'); if (ball) ball.textContent = stage !== DONE ? 'has the ball' : night.ballok ? 'ran the offense' : 'did not run the offense';
     $('flip').hidden = stage === ASK; $('flip').textContent = night.live && stage === OUT ? 'Someone else is out' : ['He’s ruled out', 'What happened?', 'Next night'][stage];
     document.querySelector('meta[name=theme-color]').content = stage === DONE ? '#000000' : '#ffffff';
@@ -146,13 +146,14 @@ function start({ replays, tonight, season }) {
   const place = () => nights.findIndex((n) => n.id === (night.parent ?? night.id));
   const landing = () => (fresh ? teams.find((t) => t.sheets.some((s) => s.status === 'Questionable')) ?? teams[0] : null) ?? past.find((n) => n.id === first) ?? past[0];
   function pick() {
-    night ??= landing(); stop(); document.documentElement.classList.remove('done', 'morning'); document.querySelector('meta[name=theme-color]').content = '#ffffff';
+    $('night').hidden = !night; night ??= landing(); stop();   // nothing to go back to on arrival document.documentElement.classList.remove('done', 'morning'); document.querySelector('meta[name=theme-color]').content = '#ffffff';
     $('game').textContent = `Back to ${matchup(night)}`; document.title = `${$('facing').textContent} | Next Man Up`; scrollTo(0, 0); $('facing').focus({ preventScroll: true });
   }
   const picking = () => !$('picker').hidden;
   function open(id, done = false) {
-    const choosing = id === 'games'; const leaving = picking() && !choosing; $('picker').hidden = !choosing; $('sheet').hidden = choosing; $('proof').hidden = choosing; document.documentElement.classList.toggle('picking', choosing);
+    const choosing = id === 'games' || (!id && fresh && teams.length > 0); const leaving = picking() && !choosing; $('picker').hidden = !choosing; $('sheet').hidden = choosing; document.documentElement.classList.toggle('picking', choosing);
     if (choosing) { pick(); return; }
+    $('night').hidden = false;
     if (leaving) $('who').focus({ preventScroll: true });   // only now can it take focus
     const asked = [...nights, ...sheets].find((n) => n.id === id); if (id && !asked) history.replaceState(null, '', location.pathname);
     night = asked ?? landing(); const i = place(); stop();
@@ -174,7 +175,7 @@ function start({ replays, tonight, season }) {
   $('eg').onclick = () => show(past.find((n) => n.id === first), false); $('worst').onclick = () => show(worst, true); $('am').onclick = () => show(past.find((n) => n.wait != null && n.wait < LATE) ?? past.find((n) => n.wait != null));
   addEventListener('hashchange', () => { open(location.hash.slice(1), next); next = false; });
   tell(tonight);
-  $('loading').hidden = true; document.querySelector('header').hidden = false; open(location.hash.slice(1));
+  $('loading').hidden = true; document.querySelector('header').hidden = false; $('proof').hidden = false; open(location.hash.slice(1));
 }
 // The numbers under "Can you trust the size?", the ball and the live record come from the files the pipeline measured.
 const percent = (x) => `${Math.round(100 * x)}%`;
@@ -186,7 +187,7 @@ function tell(tonight) {
   document.querySelectorAll('.sizes li').forEach((li, i) => { li.style.setProperty('--c', rows[i][0]); li.querySelector('b').textContent = percent(rows[i][1]); });
   $('tested').textContent = `Tested on ${evidence.all.sheets.toLocaleString('en-US')} real absences, using only what was known at midnight and only earlier seasons. With one regular out the biggest names come through a little less, ${percent(evidence.one_regular_out.fifths[4][1])}; with two or more out, more, ${percent(evidence.two_or_more_out.fifths[4][1])}.`;
   const three = evidence.three_names;
-  $('won').textContent = `At least one of our three biggest names came through ${percent(three.ours)} of the time. Pick three from past games without the star and it is ${percent(three.past_games)}. Pick the three who usually play least, ${percent(three.least_used)}. Pick three at random, ${percent(evidence.all.random_three)}.`;
+  $('won').textContent = `At least one of our three biggest names came through ${percent(three.ours)} of the time. Pick three from past games without the star and it is ${percent(three.past_games)}. Pick the three who play least among men who played last game, ${percent(three.least_used_active)}. Pick three at random, ${percent(evidence.all.random_three)}.`;
   $('missing').textContent = `We list only men with regular recent minutes. In ${percent(1 - three.biggest_riser_was_listed)} of absences, the biggest jump came from someone we did not list.`;
   $('balls').textContent = `When he plays, he leads his team’s offense ${percent(evidence.ball.right_when_he_played)} of the time.`;
   if (!score?.sheets) return;

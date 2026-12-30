@@ -19,7 +19,7 @@ An assistant coach hears that tonight's opponent has lost its star. He has minut
 
 ## The finding
 
-Many tools answer this with a "with or without" split: how a teammate did in past games the star missed. **When those games promise 9 extra minutes, he gets 4** (compared with games the star played). We checked 1,383 cases since 2023-24.
+Many tools answer this with a "with or without" split: how a teammate did in past games the star missed. **When those games promise 9 extra minutes, he gets 4** (compared with games the star played). We checked 1,383 cases since 2023-24. Much of the gap is luck washing out: 42% of those promises rest on only one or two games. But even with five or more games behind it, 7.9 promised minutes became 4.5.
 
 ## How good is it?
 
@@ -28,25 +28,29 @@ Measured the way the live job works: only what was known at midnight Eastern, tr
 | Way of picking three names | At least one came through |
 |---|---|
 | **Next Man Up** | **78%** |
+| The three who usually play least, skipping men who sat out the last game | 75% |
 | The three who usually play least | 72% |
 | The three past games point to | 69% |
 | Three at random | 60% |
 
-Our lead is 9 points over past games (95% range 7 to 12) and 6 over the least-used three (4 to 8). With only one regular out it is 73%, against 65% for the least-used three and 64% for past games. Our single biggest name came through 48% of the time, against 28% at random.
+The lead over the toughest of those is real but small: 3.6 points (95% range 2.2 to 5.1). Over past games it is 10 (8 to 12). With only one regular out it is 73%, against 69% for the toughest rule and 64% for past games. Our single biggest name came through 48% of the time, against 28% at random.
 
-The sizes are honest on average: names we give 48% come through 51% of the time, and the worst of five groups is 3 points off.
+**The model is not the clever part.** A plain logistic regression on the same inputs [does just as well](research/results/rivals.txt). What the product adds is a chance that means what it says, an answer that is ready before the news, and proof of when it was made. Names we give 48% come through 52% of the time, and the worst of five groups is 4 points off.
 
 **Where it is weaker**
 
-- With one regular out, names come through a little less than they look (up to 6 points). With two or more out at once, more than they look (up to 13 points).
+- With one regular out, names come through a little less than they look (up to 7 points). With two or more out at once, more than they look (up to 13 points).
 - A typical minutes forecast misses by 5.2 minutes. The plain ten-game average misses by 5.8.
 - The ball goes to the right man 59% of the time, or 75% when he plays: at midnight we cannot know who else will sit.
 - About 3 in 4 newly missing regulars are ruled out after midnight ([count](research/results/midnight.txt)). That is why every regular gets a sheet, and why a sheet can still list a man who is ruled out later.
 - It lists only men with regular recent minutes. In 31% of absences the biggest jump came from someone not listed.
+- Who is out often changes the list less than you would expect. On 13 of the first 30 live team-nights, the same man topped every sheet.
+- The same three seasons were used to choose the inputs and to test them. Only the live record is a clean test.
+- The 2,285 absences come from 1,832 team-nights, because some teams lost two or more regulars at once.
 - It forecasts minutes, not matchups.
 - No coach has tested it yet.
 
-Every number here and on the site comes from [`data/evidence.json`](data/evidence.json), except the 9, the 4 and the 1,383 cases, which come from [`research/splits.py`](research/splits.py), and the midnight count linked above.
+Every number here and on the site comes from [`data/evidence.json`](data/evidence.json), except the 9, the 4 and the 1,383 cases ([`research/splits.py`](research/splits.py)), the logistic regression ([`research/rivals.py`](research/rivals.py)) and the counts linked or explained above.
 
 ## How it works
 

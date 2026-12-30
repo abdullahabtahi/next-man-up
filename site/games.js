@@ -23,7 +23,7 @@ function drawGames({ teams, season, past, fresh, choose }) {
   const ids = [...new Set(teams.map((t) => t.game))];
   $('facing').textContent = !teams.length ? 'Choose a night' : fresh ? 'Who are you facing tonight?' : `Who were you facing on ${day(teams[0].date)}?`;
   $('slate').replaceChildren(...ids.map((id) => slateRow(teams.filter((t) => t.game === id), choose)));
-  $('graded').hidden = !season.length; $('gradedlist').replaceChildren(...season.map((n) => nightRow(n, choose)).reverse());   // latest first
+  $('graded').hidden = !season.length; $('gradedlist').replaceChildren(...season.map((n) => nightRow(n, choose)));   // the file is newest first
   $('replaycount').textContent = `${past.length} nights to replay`; $('replaylist').replaceChildren(...past.map((n) => nightRow(n, choose)));
   $('replays').open = !teams.length;
 }
