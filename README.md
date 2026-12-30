@@ -2,6 +2,8 @@
 
 **When a star is ruled out, who deserves your attention?**
 
+**[See tonight's games](https://abdullahabtahi.github.io/next-man-up/)**
+
 An assistant coach hears that tonight's opponent has lost its star. He has minutes to brief his staff. Next Man Up shows him one thing: the names, sized by how likely each man is to play a lot more.
 
 ![Three screens: the answer, the detail behind one name, and what really happened](docs/images/live.png)
@@ -13,7 +15,7 @@ An assistant coach hears that tonight's opponent has lost its star. He has minut
 
 ## See it in a minute
 
-1. Open the site and choose **Example night** near the bottom: Jalen Brunson is out, and the Knicks' names appear by size.
+1. [Open the site](https://abdullahabtahi.github.io/next-man-up/) and choose **Example night** near the bottom: Jalen Brunson is out, and the Knicks' names appear by size.
 2. Tap a name for his minutes, or **back him** to put your own pick beside ours.
 3. Tap **What happened?** Then try **Our worst miss**, because a tool you can trust shows those too.
 
